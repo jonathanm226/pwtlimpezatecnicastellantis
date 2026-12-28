@@ -1,0 +1,911 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Painel de Planejamento — Verzani & Sandrini | PWT</title>
+    <link rel="icon" type="image/svg+xml" href="assets/logo-verzani.svg">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <script src="config.js"></script>
+    <style>
+        :root {
+            --vs-dark: #00191e;
+            --vs-petrol: #003c49;
+            --vs-teal: #007e8b;
+            --vs-orange: #f18014;
+            --vs-orange-dark: #e85d27;
+        }
+        .vs-header {
+            background: linear-gradient(135deg, #00191e 0%, #003c49 65%, #00525f 100%);
+            border-bottom: 4px solid #f18014;
+        }
+        @media print {
+            .no-print { display: none !important; }
+            body { background: white !important; }
+            #areaImpressaoOS { display: block !important; }
+        }
+    </style>
+</head>
+<body class="bg-[#f4f7f7] text-[#00191e] min-h-screen">
+    <header class="vs-header text-white shadow-md no-print">
+        <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-wrap justify-between items-center gap-3">
+            <div class="flex items-center gap-3">
+                <div class="bg-white rounded-lg px-2.5 py-1 shadow-sm shrink-0">
+                    <img src="assets/logo-verzani.svg" alt="Verzani & Sandrini" class="h-9 w-auto block">
+                </div>
+                <div class="border-l border-white/25 pl-3">
+                    <h1 class="text-lg font-bold tracking-tight leading-tight">Painel de Planejamento — PWT</h1>
+                    <p class="text-xs text-[#cde3e6]">Limpeza Técnica Industrial | Motores, Transmissão e Turbo</p>
+                </div>
+            </div>
+            <nav class="flex gap-2 text-sm">
+                <a href="index.html" class="px-3.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[#f0f2ed] transition">Dashboard</a>
+                <a href="painel.html" class="px-3.5 py-1.5 rounded-lg bg-[#f18014] hover:bg-[#e85d27] text-white font-semibold shadow-sm transition">Planejamento</a>
+                <a href="execucao.html" class="px-3.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[#f0f2ed] transition">Líderes (Mobile)</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 py-5 space-y-5 no-print">
+        <section class="grid grid-cols-2 md:grid-cols-5 gap-3">
+            <div class="bg-white rounded-xl p-4 shadow-sm border border-[#e0e9ea] border-l-4 border-l-[#003c49]">
+                <p class="text-xs text-[#4b676d] font-medium">Total Programado</p>
+                <p id="kpiTotal" class="text-2xl font-bold text-[#003c49] mt-1">0</p>
+            </div>
+            <div class="bg-white rounded-xl p-4 shadow-sm border border-[#e0e9ea] border-l-4 border-l-[#f18014]">
+                <p class="text-xs text-[#4b676d] font-medium">Pendentes</p>
+                <p id="kpiPendente" class="text-2xl font-bold text-[#e85d27] mt-1">0</p>
+            </div>
+            <div class="bg-white rounded-xl p-4 shadow-sm border border-[#e0e9ea] border-l-4 border-l-[#007e8b]">
+                <p class="text-xs text-[#4b676d] font-medium">Em Andamento</p>
+                <p id="kpiAndamento" class="text-2xl font-bold text-[#007e8b] mt-1">0</p>
+            </div>
+            <div class="bg-white rounded-xl p-4 shadow-sm border border-[#e0e9ea] border-l-4 border-l-emerald-600">
+                <p class="text-xs text-[#4b676d] font-medium">Concluídas</p>
+                <p id="kpiConcluida" class="text-2xl font-bold text-emerald-600 mt-1">0</p>
+            </div>
+            <div class="bg-white rounded-xl p-4 shadow-sm border border-[#e0e9ea] border-l-4 border-l-[#00a1ac]">
+                <p class="text-xs text-[#4b676d] font-medium">Carga Horária (HH)</p>
+                <p id="kpiHH" class="text-2xl font-bold text-[#00525f] mt-1">0,0</p>
+            </div>
+        </section>
+
+        <div class="flex flex-wrap gap-2 border-b-2 border-[#003c49]/15 pb-0 text-sm">
+            <button onclick="mudarAba('programacao')" id="tabBtn-programacao" class="px-4 py-2 rounded-t-lg font-semibold bg-[#003c49] text-white border-b-2 border-[#f18014] transition">Programação Diária</button>
+            <button onclick="mudarAba('solicitacoes')" id="tabBtn-solicitacoes" class="px-4 py-2 rounded-t-lg font-semibold bg-white text-[#003c49] hover:bg-[#e8f0f1] border border-b-0 border-[#d4e0e2] transition">Validar Solicitações</button>
+            <button onclick="mudarAba('banco')" id="tabBtn-banco" class="px-4 py-2 rounded-t-lg font-semibold bg-white text-[#003c49] hover:bg-[#e8f0f1] border border-b-0 border-[#d4e0e2] transition">Banco de Atividades</button>
+        </div>
+
+        <section id="aba-programacao" class="bg-white rounded-xl shadow-sm border border-[#e0e9ea] p-5 space-y-4">
+            <div class="flex flex-wrap justify-between items-end gap-3">
+                <div class="flex flex-wrap gap-3 text-sm">
+                    <div>
+                        <label class="block text-xs font-medium text-[#4b676d]">Data (opcional)</label>
+                        <input type="date" id="filtroData" onchange="carregarProgramacoes()" class="border border-[#c7d6d8] rounded-lg px-3 py-1.5 outline-none focus:ring-2 focus:ring-[#007e8b]">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-[#4b676d]">Turno</label>
+                        <select id="filtroTurno" onchange="renderizarProgramacoes()" class="border border-[#c7d6d8] rounded-lg px-3 py-1.5 outline-none focus:ring-2 focus:ring-[#007e8b]">
+                            <option value="">Todos</option>
+                            <option value="1º Turno">1º Turno</option>
+                            <option value="2º Turno">2º Turno</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-2 text-xs">
+                    <label class="bg-[#007e8b] hover:bg-[#006d7a] text-white font-semibold px-3 py-2 rounded-lg cursor-pointer transition">
+                        Importar Excel
+                        <input type="file" id="inputExcel" accept=".xlsx,.xls,.csv" class="hidden" onchange="importarExcel(event)">
+                    </label>
+                    <button onclick="exportarExcel()" class="bg-[#003c49] hover:bg-[#00525f] text-white font-semibold px-3 py-2 rounded-lg transition">Exportar Excel</button>
+                    <button onclick="carregarProgramacoes()" class="bg-[#e8f0f1] hover:bg-[#d4e3e5] text-[#003c49] font-semibold px-3 py-2 rounded-lg transition">Atualizar</button>
+                </div>
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-xs text-left border-collapse">
+                    <thead>
+                        <tr class="bg-[#e8f0f1] text-[#003c49] uppercase">
+                            <th class="p-2 border border-[#d4e0e2]">Data</th>
+                            <th class="p-2 border border-[#d4e0e2]">Item</th>
+                            <th class="p-2 border border-[#d4e0e2]">Setor / Local</th>
+                            <th class="p-2 border border-[#d4e0e2]">Atividade</th>
+                            <th class="p-2 border border-[#d4e0e2]">Turno / Líder</th>
+                            <th class="p-2 border border-[#d4e0e2]">HH / Colab.</th>
+                            <th class="p-2 border border-[#d4e0e2]">Status</th>
+                            <th class="p-2 border border-[#d4e0e2] text-center">Ações</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbodyProgramacoes"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section id="aba-solicitacoes" class="bg-white rounded-xl shadow-sm border border-[#e0e9ea] p-5 hidden space-y-4">
+            <div class="flex justify-between items-center">
+                <h2 class="text-base font-bold text-[#003c49]">Solicitações Pendentes de Validação</h2>
+                <button onclick="carregarSolicitacoesPainel()" class="text-xs bg-[#e8f0f1] hover:bg-[#d4e3e5] text-[#003c49] px-3 py-1.5 rounded-lg font-semibold transition">Atualizar</button>
+            </div>
+            <div id="listaSolicitacoesPainel" class="space-y-3 text-sm"></div>
+        </section>
+
+        <section id="aba-banco" class="bg-white rounded-xl shadow-sm border border-[#e0e9ea] p-5 hidden space-y-4">
+            <div class="flex flex-wrap justify-between items-center gap-3">
+                <div>
+                    <h2 class="text-base font-bold text-[#003c49]">Banco de Atividades (PWT)</h2>
+                    <p id="statusBanco" class="text-xs text-[#4b676d] mt-0.5"></p>
+                </div>
+                <div class="flex gap-2">
+                    <input type="text" id="buscaBanco" oninput="renderizarBanco()" placeholder="Buscar setor, local ou atividade..." class="border border-[#c7d6d8] rounded-lg px-3 py-1.5 text-xs w-64 outline-none focus:ring-2 focus:ring-[#007e8b]">
+                    <button onclick="carregarBancoAtividades()" class="text-xs bg-[#e8f0f1] hover:bg-[#d4e3e5] text-[#003c49] px-3 py-1.5 rounded-lg font-semibold transition">Atualizar</button>
+                </div>
+            </div>
+
+            <div class="bg-[#f4f8f8] border border-[#cde0e2] border-l-4 border-l-[#f18014] rounded-lg p-3.5 flex flex-wrap items-end justify-between gap-3">
+                <div class="space-y-0.5">
+                    <h3 class="text-sm font-bold text-[#003c49]">Gerar Sequenciamento 2027</h3>
+                    <p class="text-[11px] text-[#4b676d]">Seg–sex • Baseado em <code>ultima_lt</code> + <code>intervalo_dias</code> • Parada ignorada: 02/01 a 09/01/2027 • 2915 Granilhadora Pangborn/Pangborg: toda segunda</p>
+                </div>
+                <div class="flex flex-wrap items-end gap-2 text-xs">
+                    <div>
+                        <label for="dataInicio" class="block text-[11px] font-medium text-[#003c49] mb-0.5">Data Início</label>
+                        <input type="date" id="dataInicio" value="2027-01-11" class="border border-[#c7d6d8] rounded-lg px-2.5 py-1.5 bg-white outline-none focus:ring-2 focus:ring-[#007e8b]">
+                    </div>
+                    <div>
+                        <label for="dataFim" class="block text-[11px] font-medium text-[#003c49] mb-0.5">Data Fim</label>
+                        <input type="date" id="dataFim" value="2027-03-31" class="border border-[#c7d6d8] rounded-lg px-2.5 py-1.5 bg-white outline-none focus:ring-2 focus:ring-[#007e8b]">
+                    </div>
+                    <button type="button" id="btnGerarSequenciamento" onclick="gerarSequenciamento()" class="bg-[#f18014] hover:bg-[#e85d27] disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold px-4 py-1.5 rounded-lg shadow-sm transition">
+                        Gerar Sequenciamento
+                    </button>
+                </div>
+            </div>
+            <p id="statusSequenciamento" class="text-xs text-[#4b676d] hidden"></p>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-xs text-left border-collapse">
+                    <thead>
+                        <tr class="bg-[#e8f0f1] text-[#003c49] uppercase">
+                            <th class="p-2 border border-[#d4e0e2]">Item</th>
+                            <th class="p-2 border border-[#d4e0e2]">Ciclo</th>
+                            <th class="p-2 border border-[#d4e0e2]">Setor</th>
+                            <th class="p-2 border border-[#d4e0e2]">Local / Equip.</th>
+                            <th class="p-2 border border-[#d4e0e2]">Atividade</th>
+                            <th class="p-2 border border-[#d4e0e2]">Turno / Líder</th>
+                            <th class="p-2 border border-[#d4e0e2] text-center">HH</th>
+                            <th class="p-2 border border-[#d4e0e2] text-center">Programar</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbodyBanco"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <div id="areaImpressaoOS" class="hidden p-8 max-w-3xl mx-auto text-[#00191e]">
+        <div class="border-2 border-[#003c49] p-6">
+            <div class="flex justify-between items-center border-b-4 border-[#f18014] pb-4 mb-4">
+                <div class="flex items-center gap-4">
+                    <img src="assets/logo-verzani.svg" alt="Verzani & Sandrini" class="h-12 w-auto block">
+                    <div class="border-l-2 border-[#003c49]/20 pl-3">
+                        <h2 class="text-lg font-black tracking-tight text-[#003c49]">ORDEM DE SERVIÇO</h2>
+                        <p class="text-xs uppercase font-semibold text-[#007e8b]">Limpeza Técnica Industrial — PWT</p>
+                    </div>
+                </div>
+                <div class="text-right text-xs text-[#003c49]">
+                    <p><b>Data:</b> <span id="osData"></span></p>
+                    <p><b>Item:</b> <span id="osItem"></span></p>
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3 text-sm mb-4">
+                <p><b>Setor:</b> <span id="osSetor"></span></p>
+                <p><b>Local/Equipamento:</b> <span id="osLocal"></span></p>
+                <p><b>CAF:</b> <span id="osCaf"></span></p>
+                <p><b>Coluna Próxima:</b> <span id="osColuna"></span></p>
+                <p><b>Turno:</b> <span id="osTurno"></span></p>
+                <p><b>Líder Responsável:</b> <span id="osLider"></span></p>
+                <p><b>Tempo Total (HH):</b> <span id="osHH"></span></p>
+                <p><b>Efetivo (Colab.):</b> <span id="osColab"></span></p>
+            </div>
+            <div class="border border-slate-400 p-3 rounded mb-4">
+                <p class="text-xs font-bold uppercase mb-1">Descrição da Atividade:</p>
+                <p id="osAtividade" class="text-sm"></p>
+            </div>
+            <div class="border border-slate-400 p-3 rounded mb-10 h-24">
+                <p class="text-xs font-bold uppercase mb-1">Observações da Execução:</p>
+                <p id="osObs" class="text-xs"></p>
+            </div>
+            <div class="grid grid-cols-2 gap-8 pt-6 text-center text-xs">
+                <div class="border-t border-slate-900 pt-2">Assinatura do Líder Responsável</div>
+                <div class="border-t border-slate-900 pt-2">Assinatura do Cliente / Validação</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let programacoesCache = [];
+        let bancoCache = [];
+        let areasMap = new Map();
+
+        const AREAS_FALLBACK = {
+            'a7f9c403-0ef1-4bef-8b4b-df01d6776887': 'Motores',
+            'b060a0c3-196e-4558-8cfe-2e8528556a37': 'Transmissão',
+            'afa74dde-69fa-4ed8-9cac-3d839484ce5a': 'Turbo'
+        };
+
+        document.getElementById('filtroData').value = '';
+
+        function normalizarTurno(texto) {
+            const t = String(texto || '').toLowerCase();
+            if (t.includes('1')) return '1º Turno';
+            if (t.includes('2')) return '2º Turno';
+            return texto || '-';
+        }
+
+        function normalizarStatus(texto) {
+            const s = String(texto || 'PENDENTE').toUpperCase();
+            if (s.includes('CONCLU')) return 'Concluída';
+            if (s.includes('ANDAMENTO') || s.includes('INICIAD')) return 'Em Andamento';
+            return 'Pendente';
+        }
+
+        function mudarAba(aba) {
+            ['programacao', 'solicitacoes', 'banco'].forEach(id => {
+                document.getElementById('aba-' + id).classList.toggle('hidden', id !== aba);
+                const btn = document.getElementById('tabBtn-' + id);
+                btn.className = id === aba
+                    ? 'px-4 py-2 rounded-t-lg font-semibold bg-[#003c49] text-white border-b-2 border-[#f18014] transition'
+                    : 'px-4 py-2 rounded-t-lg font-semibold bg-white text-[#003c49] hover:bg-[#e8f0f1] border border-b-0 border-[#d4e0e2] transition';
+            });
+            if (aba === 'solicitacoes') carregarSolicitacoesPainel();
+            if (aba === 'banco') carregarBancoAtividades();
+        }
+
+        async function carregarProgramacoes() {
+            const dataSel = document.getElementById('filtroData').value;
+            let query = db.from(TABLES.PROGRAMACOES).select('*').order('data_programacao', { ascending: false });
+            if (dataSel) query = query.eq('data_programacao', dataSel);
+
+            const { data, error } = await query;
+            if (error) {
+                console.error('Erro ao carregar programações:', error);
+                alert('Erro ao carregar programações: ' + error.message);
+                return;
+            }
+            programacoesCache = data || [];
+            renderizarProgramacoes();
+        }
+
+        function renderizarProgramacoes() {
+            const turnoSel = document.getElementById('filtroTurno').value;
+            const filtrados = !turnoSel ? programacoesCache : programacoesCache.filter(p => {
+                const t = String(p.turno || '').toLowerCase();
+                return (turnoSel === '1º Turno' && t.includes('1')) || (turnoSel === '2º Turno' && t.includes('2'));
+            });
+
+            let pendente = 0, andamento = 0, concluida = 0, somaHH = 0;
+            filtrados.forEach(p => {
+                const st = normalizarStatus(p.status);
+                if (st === 'Concluída') concluida++;
+                else if (st === 'Em Andamento') andamento++;
+                else pendente++;
+                somaHH += Number(p.tempo_total_hh || 0);
+            });
+
+            document.getElementById('kpiTotal').textContent = filtrados.length;
+            document.getElementById('kpiPendente').textContent = pendente;
+            document.getElementById('kpiAndamento').textContent = andamento;
+            document.getElementById('kpiConcluida').textContent = concluida;
+            document.getElementById('kpiHH').textContent = somaHH.toFixed(1).replace('.', ',');
+
+            const tbody = document.getElementById('tbodyProgramacoes');
+            if (filtrados.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-slate-400">Nenhuma atividade programada encontrada.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtrados.map(p => {
+                const st = normalizarStatus(p.status);
+                const badge = st === 'Concluída' ? 'bg-emerald-100 text-emerald-700'
+                    : st === 'Em Andamento' ? 'bg-[#e0f2f4] text-[#006d7a]'
+                    : 'bg-orange-100 text-[#c95b0c]';
+                return `
+                    <tr class="hover:bg-[#f4f8f8] border-b">
+                        <td class="p-2 border border-[#e0e9ea] whitespace-nowrap">${formatarDataBR(p.data_programacao)}</td>
+                        <td class="p-2 border border-[#e0e9ea] font-mono">${p.numero_item || '-'}</td>
+                        <td class="p-2 border border-[#e0e9ea]"><b>${p.setor || '-'}</b><br><span class="text-[#4b676d]">${p.local_equipamento || ''}</span></td>
+                        <td class="p-2 border border-[#e0e9ea]">${p.atividade || '-'}<br><span class="text-slate-400">CAF: ${p.caf || '-'} | Col: ${p.coluna_proxima || '-'}</span></td>
+                        <td class="p-2 border border-[#e0e9ea]"><b>${normalizarTurno(p.turno)}</b><br>${p.responsavel_lider || '-'}</td>
+                        <td class="p-2 border border-[#e0e9ea] text-center">${p.tempo_total_hh || 0}h / ${p.num_colaboradores || 1}p</td>
+                        <td class="p-2 border border-[#e0e9ea]"><span class="px-2 py-0.5 rounded-full font-semibold ${badge}">${st}</span></td>
+                        <td class="p-2 border border-[#e0e9ea] text-center space-x-1 whitespace-nowrap">
+                            <button onclick='imprimirOS(${JSON.stringify(p).replace(/'/g, "&apos;")})' class="bg-[#003c49] text-white px-2 py-1 rounded hover:bg-[#00525f] transition">OS PDF</button>
+                            <button onclick="excluirProgramacao('${p.id}')" class="bg-red-100 text-red-700 px-2 py-1 rounded hover:bg-red-200 transition">X</button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function imprimirOS(p) {
+            document.getElementById('osData').textContent = formatarDataBR(p.data_programacao);
+            document.getElementById('osItem').textContent = p.numero_item || '-';
+            document.getElementById('osSetor').textContent = p.setor || '-';
+            document.getElementById('osLocal').textContent = p.local_equipamento || '-';
+            document.getElementById('osCaf').textContent = p.caf || '-';
+            document.getElementById('osColuna').textContent = p.coluna_proxima || '-';
+            document.getElementById('osTurno').textContent = normalizarTurno(p.turno);
+            document.getElementById('osLider').textContent = p.responsavel_lider || '-';
+            document.getElementById('osHH').textContent = p.tempo_total_hh || 0;
+            document.getElementById('osColab').textContent = p.num_colaboradores || 1;
+            document.getElementById('osAtividade').textContent = p.atividade || '-';
+            document.getElementById('osObs').textContent = p.observacoes || '';
+            window.print();
+        }
+
+        async function excluirProgramacao(id) {
+            if (!confirm('Remover este item da programação?')) return;
+            await db.from(TABLES.PROGRAMACOES).delete().eq('id', id);
+            carregarProgramacoes();
+        }
+
+        async function importarExcel(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+                const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]]);
+                const dataProg = document.getElementById('filtroData').value || hojeISO();
+
+                const registros = rows.map(r => {
+                    const turno = r.turno || r.Turno || '1º Turno';
+                    return {
+                        data_programacao: r.data_programacao || dataProg,
+                        numero_item: String(r.numero_item || r.Item || ''),
+                        ciclo: r.ciclo || r.Ciclo || null,
+                        setor: r.setor || r.Setor || null,
+                        local_equipamento: r.local_equipamento || r.Local || null,
+                        atividade: r.atividade || r.Atividade || 'Atividade importada',
+                        caf: r.caf || r.CAF || null,
+                        coluna_proxima: r.coluna_proxima || r.Coluna || null,
+                        turno: turno,
+                        responsavel_lider: r.responsavel_lider || r.Lider || REGRAS.LIDERES_POR_TURNO[normalizarTurno(turno)] || null,
+                        tempo_total_hh: Number(r.tempo_total_hh || r.HH || 0),
+                        num_colaboradores: Number(r.num_colaboradores || r.Colaboradores || 1),
+                        tipo: r.tipo || 'Programada',
+                        status: 'PENDENTE'
+                    };
+                });
+
+                const { error } = await db.from(TABLES.PROGRAMACOES).insert(registros);
+                if (error) alert('Erro na importação: ' + error.message);
+                else {
+                    alert(`${registros.length} atividade(s) importada(s)!`);
+                    carregarProgramacoes();
+                }
+                event.target.value = '';
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function exportarExcel() {
+            const ws = XLSX.utils.json_to_sheet(programacoesCache);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Programacao');
+            XLSX.writeFile(wb, `programacao_pwt_${document.getElementById('filtroData').value || 'todos'}.xlsx`);
+        }
+
+        async function carregarSolicitacoesPainel() {
+            const container = document.getElementById('listaSolicitacoesPainel');
+            const { data, error } = await db.from(TABLES.SOLICITACOES).select('*').order('created_at', { ascending: false });
+            if (error) { container.innerHTML = `<p class="text-red-500">${error.message}</p>`; return; }
+            if (!data || data.length === 0) {
+                container.innerHTML = `<p class="text-slate-400 text-center py-6">Nenhuma solicitação encontrada.</p>`;
+                return;
+            }
+            container.innerHTML = data.map(s => `
+                <div class="border rounded-lg p-3 flex flex-wrap justify-between items-center gap-3">
+                    <div>
+                        <p class="font-semibold">${s.atividade}</p>
+                        <p class="text-xs text-slate-500">${s.nome_completo} (${s.matricula}) | UTE: ${s.ute} | CAF: ${s.caf || '-'} | Liberação: ${formatarDataBR(s.data_liberacao)} | Status: <b>${s.status_validacao || 'Pendente'}</b></p>
+                    </div>
+                    ${(s.status_validacao || 'Pendente').toUpperCase() === 'PENDENTE' ? `
+                        <div class="flex gap-2 text-xs">
+                            <button onclick='aprovarSolicitacao(${JSON.stringify(s).replace(/'/g, "&apos;")})' class="bg-green-600 text-white px-3 py-1.5 rounded hover:bg-green-700 font-semibold">Aprovar e Programar</button>
+                            <button onclick="recusarSolicitacao('${s.id}')" class="bg-red-600 text-white px-3 py-1.5 rounded hover:bg-red-700 font-semibold">Recusar</button>
+                        </div>
+                    ` : ''}
+                </div>
+            `).join('');
+        }
+
+        async function aprovarSolicitacao(s) {
+            const turno = prompt('Qual turno executará? (1º Turno ou 2º Turno)', '1º Turno');
+            if (!turno) return;
+            await db.from(TABLES.SOLICITACOES).update({ status_validacao: 'Aprovado' }).eq('id', s.id);
+            await db.from(TABLES.PROGRAMACOES).insert([{
+                data_programacao: s.data_liberacao || hojeISO(),
+                area_id: s.area_id || null,
+                setor: s.ute || null,
+                atividade: s.atividade,
+                caf: s.caf || null,
+                coluna_proxima: s.coluna_proxima || null,
+                turno: turno,
+                responsavel_lider: REGRAS.LIDERES_POR_TURNO[normalizarTurno(turno)] || null,
+                tipo: 'Solicitação Cliente',
+                status: 'PENDENTE'
+            }]);
+            alert('Solicitação aprovada e enviada para a programação diária!');
+            carregarSolicitacoesPainel();
+            carregarProgramacoes();
+        }
+
+        async function recusarSolicitacao(id) {
+            const motivo = prompt('Informe o motivo da recusa:');
+            if (motivo === null) return;
+            await db.from(TABLES.SOLICITACOES).update({ status_validacao: 'Recusado', motivo_recusa: motivo }).eq('id', id);
+            carregarSolicitacoesPainel();
+        }
+
+        async function carregarBancoAtividades() {
+            const tbody = document.getElementById('tbodyBanco');
+            const status = document.getElementById('statusBanco');
+            status.textContent = 'Buscando dados no Supabase...';
+            tbody.innerHTML = `<tr><td colspan="8" class="p-4 text-center text-slate-400">Carregando banco de atividades...</td></tr>`;
+
+            try {
+                const { data: areasData } = await db
+                    .from('limpeza_tecnica_pwt_areas')
+                    .select('id, nome');
+                areasMap = new Map();
+                if (Array.isArray(areasData) && areasData.length > 0) {
+                    areasData.forEach(ar => {
+                        areasMap.set(ar.id, normalizarSetor(ar.nome));
+                    });
+                } else {
+                    Object.entries(AREAS_FALLBACK).forEach(([id, nome]) => areasMap.set(id, nome));
+                }
+            } catch (err) {
+                areasMap = new Map(Object.entries(AREAS_FALLBACK));
+            }
+
+            const PAGE_SIZE = 1000;
+            let todos = [];
+            let offset = 0;
+
+            while (true) {
+                const { data, error } = await db
+                    .from(TABLES.ATIVIDADES)
+                    .select('*')
+                    .order('numero_item', { ascending: true })
+                    .range(offset, offset + PAGE_SIZE - 1);
+
+                if (error) {
+                    console.error('Erro ao ler banco de atividades:', error);
+                    status.textContent = 'Erro de leitura no Supabase.';
+                    tbody.innerHTML = `<tr><td colspan="8" class="p-4 text-center text-red-600 font-semibold">Erro ao carregar do Supabase: ${error.message}</td></tr>`;
+                    return;
+                }
+
+                if (!data || data.length === 0) break;
+                todos = todos.concat(data);
+                if (data.length < PAGE_SIZE) break;
+                offset += PAGE_SIZE;
+            }
+
+            if (todos.length === 0) {
+                status.textContent = '0 registros retornados.';
+                tbody.innerHTML = `<tr><td colspan="8" class="p-4 text-center text-amber-600 font-medium">Nenhum registro retornado de <b>${TABLES.ATIVIDADES}</b>. Verifique se há dados cadastrados e se o RLS permite leitura (SELECT).</td></tr>`;
+                return;
+            }
+
+            bancoCache = todos;
+            status.textContent = `${todos.length} atividade(s) carregada(s).`;
+            renderizarBanco();
+        }
+
+        function renderizarBanco() {
+            const tbody = document.getElementById('tbodyBanco');
+            const termo = (document.getElementById('buscaBanco').value || '').toLowerCase();
+
+            const lista = termo
+                ? bancoCache.filter(a =>
+                    (a.setor || '').toLowerCase().includes(termo) ||
+                    (a.local_equipamento || '').toLowerCase().includes(termo) ||
+                    (a.atividade || '').toLowerCase().includes(termo) ||
+                    (a.numero_item || '').toLowerCase().includes(termo) ||
+                    (a.ciclo || '').toLowerCase().includes(termo) ||
+                    obterOficinaAtividade(a).toLowerCase().includes(termo)
+                )
+                : bancoCache;
+
+            if (lista.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="p-4 text-center text-slate-400">Nenhuma atividade encontrada para "${termo}".</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = lista.map(a => {
+                const oficina = obterOficinaAtividade(a);
+                const intervalo = obterIntervaloDiasAtividade(a);
+                const freqInfo = ehGranilhadoraPangborn2915(a)
+                    ? 'Toda segunda (7d)'
+                    : `${a.frequencia_ano_desc || '-'} (${intervalo ? intervalo + 'd' : 's/ int.'})`;
+                return `
+                <tr class="hover:bg-slate-50 border-b">
+                    <td class="p-2 border font-mono">${a.numero_item || '-'}</td>
+                    <td class="p-2 border">${a.ciclo || '-'}<br><span class="text-[10px] text-slate-500">${freqInfo}</span></td>
+                    <td class="p-2 border font-semibold">${a.setor || '-'}<br><span class="text-[10px] font-normal text-[#007e8b]">${oficina}</span></td>
+                    <td class="p-2 border">${a.local_equipamento || '-'}</td>
+                    <td class="p-2 border">${a.atividade || '-'}</td>
+                    <td class="p-2 border">${normalizarTurno(a.turno)} / ${a.responsavel_lider || '-'}</td>
+                    <td class="p-2 border text-center">${a.tempo_total_hh || 0}h</td>
+                    <td class="p-2 border text-center">
+                        <button onclick='programarDoBanco(${JSON.stringify(a).replace(/'/g, "&apos;")})' class="bg-[#003c49] text-white px-2.5 py-1 rounded hover:bg-[#00525f] font-medium transition">+ Programar</button>
+                    </td>
+                </tr>
+            `;
+            }).join('');
+        }
+
+        async function programarDoBanco(a) {
+            const dataProg = document.getElementById('filtroData').value || hojeISO();
+            const turno = normalizarTurno(a.turno) !== '-' ? normalizarTurno(a.turno) : '1º Turno';
+            await db.from(TABLES.PROGRAMACOES).insert([{
+                data_programacao: dataProg,
+                area_id: a.area_id || null,
+                atividade_id: a.id,
+                numero_item: a.numero_item,
+                ciclo: a.ciclo,
+                setor: a.setor,
+                local_equipamento: a.local_equipamento,
+                atividade: a.atividade,
+                caf: a.caf,
+                coluna_proxima: a.coluna_proxima,
+                turno: turno,
+                responsavel_lider: a.responsavel_lider || REGRAS.LIDERES_POR_TURNO[turno] || null,
+                tempo_total_hh: a.tempo_total_hh,
+                num_colaboradores: a.num_colaboradores,
+                tipo: a.tipo || 'Programada',
+                status: 'PENDENTE'
+            }]);
+            alert('Atividade adicionada à programação!');
+            carregarProgramacoes();
+        }
+
+        function normalizarSetor(texto) {
+            const s = String(texto || '')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase();
+            if (s.includes('transmiss') || s.includes('transmic')) return 'Transmissão';
+            if (s.includes('motor')) return 'Motores';
+            if (s.includes('turbo')) return 'Turbo';
+            return texto || 'Outros';
+        }
+
+        function obterOficinaAtividade(a) {
+            if (a.area_id) {
+                const viaMapa = areasMap.get(a.area_id) || AREAS_FALLBACK[a.area_id];
+                if (viaMapa) return normalizarSetor(viaMapa);
+            }
+            return normalizarSetor(a.local_equipamento || a.setor);
+        }
+
+        function ehGranilhadoraPangborn2915(a) {
+            const ciclo = String(a.ciclo || '').trim();
+            if (ciclo !== '2915') return false;
+            const texto = `${a.setor || ''} ${a.local_equipamento || ''} ${a.atividade || ''}`
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase();
+            return texto.includes('granilhadora') && (texto.includes('pangborn') || texto.includes('pangborg'));
+        }
+
+        function parseDataISO(iso) {
+            const partes = String(iso || '').split('T')[0].split('-').map(Number);
+            if (partes.length !== 3 || partes.some(n => !Number.isFinite(n))) return null;
+            return new Date(partes[0], partes[1] - 1, partes[2], 12, 0, 0, 0);
+        }
+
+        function formatarDataISO(date) {
+            const ano = date.getFullYear();
+            const mes = String(date.getMonth() + 1).padStart(2, '0');
+            const dia = String(date.getDate()).padStart(2, '0');
+            return `${ano}-${mes}-${dia}`;
+        }
+
+        function adicionarDias(date, dias) {
+            const d = new Date(date.getTime());
+            d.setDate(d.getDate() + dias);
+            return d;
+        }
+
+        function ajustarParaDiaUtil(date) {
+            const d = new Date(date.getTime());
+            const dow = d.getDay();
+            if (dow === 6) d.setDate(d.getDate() + 2);
+            else if (dow === 0) d.setDate(d.getDate() + 1);
+            return d;
+        }
+
+        function proximaSegunda(date) {
+            const d = new Date(date.getTime());
+            const dow = d.getDay();
+            if (dow !== 1) {
+                const diasAteSegunda = dow === 0 ? 1 : 8 - dow;
+                d.setDate(d.getDate() + diasAteSegunda);
+            }
+            return d;
+        }
+
+        function estaNoPeriodoParada(iso) {
+            return iso >= '2027-01-02' && iso <= '2027-01-09';
+        }
+
+        function obterIntervaloDiasTexto(texto) {
+            const raw = String(texto || '')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase()
+                .trim();
+
+            if (!raw) return null;
+            if (raw.includes('demanda') || raw.includes('eventual') || raw.includes('unico') || raw.includes('unica')) {
+                return null;
+            }
+            if (raw.includes('diari') || raw.includes('todo dia') || raw.includes('todos os dias')) return 1;
+            if (raw.includes('quinzenal') || raw.includes('quinzena')) return 15;
+            if (raw.includes('bissemanal') || raw.includes('bi-semanal')) return 14;
+            if (raw.includes('semanal')) return 7;
+            if (raw.includes('bimestral')) return 60;
+            if (raw.includes('trimestral')) return 90;
+            if (raw.includes('quadrimestral')) return 120;
+            if (raw.includes('semestral')) return 180;
+            if (raw.includes('mensal')) return 30;
+            if (raw.includes('anual')) return 365;
+            return null;
+        }
+
+        function obterIntervaloDiasAtividade(a) {
+            if (ehGranilhadoraPangborn2915(a)) return 7;
+
+            const n = Number(a.intervalo_dias);
+            if (Number.isFinite(n) && n > 0) return Math.round(n);
+
+            return obterIntervaloDiasTexto(a.frequencia_ano_desc);
+        }
+
+        function chaveAtividade(a, setorNorm) {
+            if (a.id !== undefined && a.id !== null && a.id !== '') return `id:${a.id}`;
+            return `k:${setorNorm}|${a.numero_item || ''}|${a.local_equipamento || ''}|${a.atividade || ''}`;
+        }
+
+        function mapearTurnosPorAtividade(atividades) {
+            const mapaTurnos = new Map();
+            const transmissaoMap = new Map();
+
+            atividades.forEach(a => {
+                const setorNorm = obterOficinaAtividade(a);
+                const chave = chaveAtividade(a, setorNorm);
+
+                if (setorNorm === 'Motores') {
+                    mapaTurnos.set(chave, '2º Turno');
+                } else if (setorNorm === 'Turbo') {
+                    mapaTurnos.set(chave, '1º Turno');
+                } else if (setorNorm === 'Transmissão') {
+                    if (!transmissaoMap.has(chave)) {
+                        transmissaoMap.set(chave, a);
+                    }
+                } else {
+                    const turnoNorm = normalizarTurno(a.turno);
+                    mapaTurnos.set(chave, turnoNorm === '2º Turno' ? '2º Turno' : '1º Turno');
+                }
+            });
+
+            const transmissaoOrdenadas = Array.from(transmissaoMap.entries()).sort(([, a], [, b]) => {
+                const cmpItem = String(a.numero_item || '').localeCompare(String(b.numero_item || ''), 'pt-BR', { numeric: true });
+                if (cmpItem !== 0) return cmpItem;
+                const cmpAtiv = String(a.atividade || '').localeCompare(String(b.atividade || ''), 'pt-BR');
+                if (cmpAtiv !== 0) return cmpAtiv;
+                return String(a.id || '').localeCompare(String(b.id || ''), 'pt-BR');
+            });
+
+            const qtd2T = Math.round(transmissaoOrdenadas.length * 0.65);
+            transmissaoOrdenadas.forEach(([chave], idx) => {
+                mapaTurnos.set(chave, idx < qtd2T ? '2º Turno' : '1º Turno');
+            });
+
+            return {
+                mapaTurnos,
+                qtdTransmTotal: transmissaoOrdenadas.length,
+                qtdTransm2T: qtd2T,
+                qtdTransm1T: transmissaoOrdenadas.length - qtd2T
+            };
+        }
+
+        async function gerarSequenciamento() {
+            const dtIniStr = document.getElementById('dataInicio').value;
+            const dtFimStr = document.getElementById('dataFim').value;
+            const dtIni = parseDataISO(dtIniStr);
+            const dtFim = parseDataISO(dtFimStr);
+
+            if (!dtIni || !dtFim) {
+                alert('Informe datas válidas para Data Início e Data Fim.');
+                return;
+            }
+            if (dtIni > dtFim) {
+                alert('A Data Início deve ser anterior ou igual à Data Fim.');
+                return;
+            }
+
+            if (!Array.isArray(bancoCache) || bancoCache.length === 0) {
+                await carregarBancoAtividades();
+            }
+            if (!Array.isArray(bancoCache) || bancoCache.length === 0) {
+                alert('Não há atividades carregadas no bancoCache para gerar o sequenciamento.');
+                return;
+            }
+
+            const ativas = bancoCache.filter(a => a.ativa !== false);
+            const { mapaTurnos, qtdTransmTotal, qtdTransm2T, qtdTransm1T } = mapearTurnosPorAtividade(ativas);
+
+            const registros = [];
+            const contagemOficina = { Motores: 0, 'Transmissão': 0, Turbo: 0, Outros: 0 };
+            const contagemTurno = { '1º Turno': 0, '2º Turno': 0 };
+            let ignoradasSemCiclo = 0;
+            let qtdPangborn = 0;
+
+            ativas.forEach(a => {
+                const ehPangborn = ehGranilhadoraPangborn2915(a);
+                const intervaloDias = obterIntervaloDiasAtividade(a);
+                if (!intervaloDias) {
+                    ignoradasSemCiclo++;
+                    return;
+                }
+
+                const setorNorm = obterOficinaAtividade(a);
+                const chave = chaveAtividade(a, setorNorm);
+                const turno = mapaTurnos.get(chave) === '2º Turno' ? '2º Turno' : '1º Turno';
+                const lider = REGRAS.LIDERES_POR_TURNO[turno];
+
+                const montarRegistro = (dataISO) => ({
+                    data_programacao: dataISO,
+                    area_id: a.area_id || null,
+                    atividade_id: a.id,
+                    numero_item: a.numero_item,
+                    ciclo: a.ciclo,
+                    setor: a.setor,
+                    local_equipamento: a.local_equipamento,
+                    atividade: a.atividade,
+                    caf: a.caf,
+                    coluna_proxima: a.coluna_proxima,
+                    turno: turno,
+                    responsavel_lider: lider,
+                    tempo_total_hh: Number(a.tempo_total_hh || 0),
+                    num_colaboradores: Number(a.num_colaboradores || 1),
+                    tipo: a.tipo || 'PROGRAMADA',
+                    status: 'PENDENTE'
+                });
+
+                const registrarData = (dataISO) => {
+                    registros.push(montarRegistro(dataISO));
+                    if (contagemOficina[setorNorm] !== undefined) contagemOficina[setorNorm]++;
+                    else contagemOficina.Outros++;
+                    contagemTurno[turno]++;
+                    if (ehPangborn) qtdPangborn++;
+                };
+
+                if (ehPangborn) {
+                    // Regra específica: 2915 GRANILHADORA PANGBORN/PANGBORG sempre toda segunda-feira
+                    let dataSegunda = proximaSegunda(dtIni);
+                    while (dataSegunda <= dtFim) {
+                        const dataISO = formatarDataISO(dataSegunda);
+                        if (!estaNoPeriodoParada(dataISO)) {
+                            registrarData(dataISO);
+                        }
+                        dataSegunda = adicionarDias(dataSegunda, 7);
+                    }
+                    return;
+                }
+
+                const baseUltimaLT = a.ultima_lt ? parseDataISO(a.ultima_lt) : null;
+                let dataCursor = baseUltimaLT ? adicionarDias(baseUltimaLT, intervaloDias) : new Date(dtIni.getTime());
+
+                while (dataCursor < dtIni) {
+                    const ag = ajustarParaDiaUtil(dataCursor);
+                    if (ag >= dtIni) {
+                        dataCursor = ag;
+                        break;
+                    }
+                    dataCursor = adicionarDias(dataCursor, intervaloDias);
+                }
+
+                while (dataCursor <= dtFim) {
+                    const dataAgendamento = ajustarParaDiaUtil(dataCursor);
+                    if (dataAgendamento > dtFim) break;
+
+                    const dataISO = formatarDataISO(dataAgendamento);
+                    if (!estaNoPeriodoParada(dataISO)) {
+                        registrarData(dataISO);
+                    }
+
+                    dataCursor = adicionarDias(dataAgendamento, intervaloDias);
+                }
+            });
+
+            if (registros.length === 0) {
+                alert('Nenhum registro gerado para o período informado. Verifique as datas e o banco de atividades.');
+                return;
+            }
+
+            const TAMANHO_LOTE = 200;
+            const totalLotes = Math.ceil(registros.length / TAMANHO_LOTE);
+            const resumoLinhas = [
+                `Confirmar geração do sequenciamento de ${formatarDataBR(dtIniStr)} a ${formatarDataBR(dtFimStr)}?`,
+                '',
+                `Total de registros a criar: ${registros.length}`,
+                '',
+                'Por oficina:',
+                `- Motores: ${contagemOficina.Motores}`,
+                `- Transmissão: ${contagemOficina['Transmissão']}`,
+                `- Turbo: ${contagemOficina.Turbo}`,
+                ...(contagemOficina.Outros > 0 ? [`- Outros: ${contagemOficina.Outros}`] : []),
+                '',
+                'Por turno:',
+                `- 1º Turno (${REGRAS.LIDERES_POR_TURNO['1º Turno']}): ${contagemTurno['1º Turno']}`,
+                `- 2º Turno (${REGRAS.LIDERES_POR_TURNO['2º Turno']}): ${contagemTurno['2º Turno']}`,
+                '',
+                `Transmissão (atividades distintas): ${qtdTransmTotal} (${qtdTransm2T} no 2ºT / ${qtdTransm1T} no 1ºT)`,
+                ...(qtdPangborn > 0 ? [`2915 Granilhadora Pangborn/Pangborg (toda segunda): ${qtdPangborn} ocorrência(s)`] : []),
+                ...(ignoradasSemCiclo > 0 ? [`Atividades ignoradas (sem intervalo_dias/frequência válida): ${ignoradasSemCiclo}`] : []),
+                '',
+                'Parada ignorada: 02/01/2027 a 09/01/2027 | Apenas seg–sex.',
+                `Envio em ${totalLotes} lote(s) de até ${TAMANHO_LOTE} registros.`
+            ];
+
+            if (!confirm(resumoLinhas.join('\n'))) return;
+
+            const btn = document.getElementById('btnGerarSequenciamento');
+            const statusEl = document.getElementById('statusSequenciamento');
+            btn.disabled = true;
+            btn.textContent = 'Gerando...';
+            statusEl.className = 'text-xs text-blue-700 font-medium';
+            statusEl.classList.remove('hidden');
+
+            let inseridos = 0;
+            try {
+                for (let i = 0; i < registros.length; i += TAMANHO_LOTE) {
+                    const lote = registros.slice(i, i + TAMANHO_LOTE);
+                    const numeroLote = Math.floor(i / TAMANHO_LOTE) + 1;
+                    statusEl.textContent = `Enviando lote ${numeroLote}/${totalLotes} (${inseridos}/${registros.length} gravados)...`;
+
+                    const { error } = await db.from(TABLES.PROGRAMACOES).insert(lote);
+                    if (error) {
+                        throw new Error(`Erro no lote ${numeroLote}/${totalLotes} (${inseridos} gravado(s) antes do erro): ${error.message}`);
+                    }
+                    inseridos += lote.length;
+                }
+
+                statusEl.className = 'text-xs text-emerald-700 font-semibold';
+                statusEl.textContent = `Concluído! ${inseridos} registro(s) gravado(s) com status PENDENTE.`;
+                alert(`Sequenciamento concluído!\n${inseridos} registro(s) inserido(s) em ${totalLotes} lote(s).`);
+                await carregarProgramacoes();
+            } catch (err) {
+                console.error('Erro ao gerar sequenciamento:', err);
+                statusEl.className = 'text-xs text-red-600 font-semibold';
+                statusEl.textContent = err.message;
+                alert('Erro ao gravar sequenciamento: ' + err.message);
+                if (inseridos > 0) await carregarProgramacoes();
+            } finally {
+                btn.disabled = false;
+                btn.textContent = 'Gerar Sequenciamento';
+            }
+        }
+
+        carregarProgramacoes();
+    </script>
+</body>
+</html>

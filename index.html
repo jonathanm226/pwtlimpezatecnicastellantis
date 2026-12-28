@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard — Verzani & Sandrini | PWT</title>
+    <link rel="icon" type="image/svg+xml" href="assets/logo-verzani.svg">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script src="config.js"></script>
+    <style>
+        .vs-header {
+            background: linear-gradient(135deg, #00191e 0%, #003c49 65%, #00525f 100%);
+            border-bottom: 4px solid #f18014;
+        }
+    </style>
+</head>
+<body class="bg-[#f4f7f7] text-[#00191e] min-h-screen pb-10">
+    <header class="vs-header text-white shadow-md">
+        <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-wrap justify-between items-center gap-3">
+            <div class="flex items-center gap-3">
+                <div class="bg-white rounded-lg px-2.5 py-1 shadow-sm shrink-0">
+                    <img src="assets/logo-verzani.svg" alt="Verzani & Sandrini" class="h-9 w-auto block">
+                </div>
+                <div class="border-l border-white/25 pl-3">
+                    <h1 class="text-lg font-bold tracking-tight leading-tight">Dashboard Limpeza Técnica — PWT</h1>
+                    <p class="text-xs text-[#cde3e6]">Limpeza Técnica Industrial | Motores, Transmissão e Turbo</p>
+                </div>
+            </div>
+            <nav class="flex gap-2 text-sm">
+                <a href="index.html" class="px-3.5 py-1.5 rounded-lg bg-[#f18014] hover:bg-[#e85d27] text-white font-semibold shadow-sm transition">Dashboard</a>
+                <a href="painel.html" class="px-3.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[#f0f2ed] transition">Planejamento</a>
+                <a href="execucao.html" class="px-3.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[#f0f2ed] transition">Líderes (Mobile)</a>
+            </nav>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 py-5 space-y-5">
+        <section class="bg-white rounded-xl shadow-sm border border-[#e0e9ea] p-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3 items-end text-sm">
+                <div>
+                    <label class="block text-xs font-semibold text-[#4b676d] mb-1">Data Início</label>
+                    <input type="date" id="filtroDataInicio" class="w-full border border-[#c7d6d8] rounded-lg px-2.5 py-2 text-xs outline-none focus:ring-2 focus:ring-[#007e8b]">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-[#4b676d] mb-1">Data Fim</label>
+                    <input type="date" id="filtroDataFim" class="w-full border border-[#c7d6d8] rounded-lg px-2.5 py-2 text-xs outline-none focus:ring-2 focus:ring-[#007e8b]">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-[#4b676d] mb-1">Oficina / Setor</label>
+                    <select id="filtroSetor" class="w-full border border-[#c7d6d8] rounded-lg px-2.5 py-2 text-xs outline-none focus:ring-2 focus:ring-[#007e8b]">
+                        <option value="Todos">Todas (Motores, Transm., Turbo)</option>
+                        <option value="Motores">Motores</option>
+                        <option value="Transmissão">Transmissão</option>
+                        <option value="Turbo">Turbo</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-[#4b676d] mb-1">Turno</label>
+                    <select id="filtroTurno" class="w-full border border-[#c7d6d8] rounded-lg px-2.5 py-2 text-xs outline-none focus:ring-2 focus:ring-[#007e8b]">
+                        <option value="Todos">Todos os turnos</option>
+                        <option value="1º Turno">1º Turno</option>
+                        <option value="2º Turno">2º Turno</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-[#4b676d] mb-1">Frequência / Ciclo</label>
+                    <select id="filtroFrequencia" class="w-full border border-[#c7d6d8] rounded-lg px-2.5 py-2 text-xs outline-none focus:ring-2 focus:ring-[#007e8b]">
+                        <option value="Todos">Todas as frequências</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-[#4b676d] mb-1">Status</label>
+                    <select id="filtroStatus" class="w-full border border-[#c7d6d8] rounded-lg px-2.5 py-2 text-xs outline-none focus:ring-2 focus:ring-[#007e8b]">
+                        <option value="Todos">Todos os status</option>
+                        <option value="Pendente">Pendente</option>
+                        <option value="Em Andamento">Em Andamento</option>
+                        <option value="Concluída">Concluída</option>
+                    </select>
+                </div>
+                <button onclick="carregarDashboard()" class="w-full bg-[#003c49] hover:bg-[#00525f] text-white font-semibold py-2 rounded-lg transition text-xs shadow-sm">
+                    Aplicar Filtros
+                </button>
+            </div>
+        </section>
+
+        <section class="grid grid-cols-2 md:grid-cols-5 gap-3">
+            <div class="bg-white rounded-xl p-4 shadow-sm border border-[#e0e9ea] border-l-4 border-l-[#003c49]">
+                <p class="text-xs text-[#4b676d] font-medium">Total</p>
+                <p id="kpiTotal" class="text-2xl font-bold text-[#003c49] mt-1">0</p>
+            </div>
+            <div class="bg-white rounded-xl p-4 shadow-sm border border-[#e0e9ea] border-l-4 border-l-[#f18014]">
+                <p class="text-xs text-[#4b676d] font-medium">Pendentes</p>
+                <p id="kpiPendente" class="text-2xl font-bold text-[#e85d27] mt-1">0</p>
+            </div>
+            <div class="bg-white rounded-xl p-4 shadow-sm border border-[#e0e9ea] border-l-4 border-l-[#007e8b]">
+                <p class="text-xs text-[#4b676d] font-medium">Em Andamento</p>
+                <p id="kpiAndamento" class="text-2xl font-bold text-[#007e8b] mt-1">0</p>
+            </div>
+            <div class="bg-white rounded-xl p-4 shadow-sm border border-[#e0e9ea] border-l-4 border-l-emerald-600">
+                <p class="text-xs text-[#4b676d] font-medium">Concluídas</p>
+                <p id="kpiConcluida" class="text-2xl font-bold text-emerald-600 mt-1">0</p>
+            </div>
+            <div class="bg-white rounded-xl p-4 shadow-sm border border-[#e0e9ea] border-l-4 border-l-[#00a1ac]">
+                <p class="text-xs text-[#4b676d] font-medium">Aderência</p>
+                <p id="kpiAderencia" class="text-2xl font-bold text-[#00525f] mt-1">0%</p>
+            </div>
+        </section>
+
+        <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div class="bg-white rounded-xl shadow-sm border border-[#e0e9ea] p-4">
+                <h2 class="text-sm font-bold text-[#003c49] mb-3">Andamento por Status</h2>
+                <div class="h-56 flex items-center justify-center">
+                    <canvas id="chartStatus"></canvas>
+                </div>
+            </div>
+            <div class="bg-white rounded-xl shadow-sm border border-[#e0e9ea] p-4">
+                <h2 class="text-sm font-bold text-[#003c49] mb-3">Programações por Oficina</h2>
+                <div class="h-56 flex items-center justify-center">
+                    <canvas id="chartSetor"></canvas>
+                </div>
+            </div>
+            <div class="bg-white rounded-xl shadow-sm border border-[#e0e9ea] p-4">
+                <h2 class="text-sm font-bold text-[#003c49] mb-3">Programações por Turno</h2>
+                <div class="h-56 flex items-center justify-center">
+                    <canvas id="chartTurno"></canvas>
+                </div>
+            </div>
+        </section>
+
+        <section class="bg-white rounded-xl shadow-sm border border-[#e0e9ea] p-4 space-y-3">
+            <div class="flex flex-wrap justify-between items-center gap-2">
+                <h2 class="text-sm font-bold text-[#003c49]">Programações por Frequência, Oficina e Turno</h2>
+                <span id="msgStatusDashboard" class="text-xs text-[#4b676d]"></span>
+            </div>
+            <div class="overflow-x-auto">
+                <table class="w-full text-xs text-left border-collapse">
+                    <thead>
+                        <tr class="bg-[#e8f0f1] text-[#003c49] uppercase">
+                            <th class="p-2 border border-[#d4e0e2]">Data</th>
+                            <th class="p-2 border border-[#d4e0e2]">Oficina / Setor</th>
+                            <th class="p-2 border border-[#d4e0e2]">Frequência / Ciclo</th>
+                            <th class="p-2 border border-[#d4e0e2]">Local / Equip.</th>
+                            <th class="p-2 border border-[#d4e0e2]">Atividade</th>
+                            <th class="p-2 border border-[#d4e0e2]">Turno / Líder</th>
+                            <th class="p-2 border border-[#d4e0e2]">Início / Término</th>
+                            <th class="p-2 border border-[#d4e0e2] text-center">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tbodyDashboard"></tbody>
+                </table>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        document.getElementById('filtroDataInicio').value = '';
+        document.getElementById('filtroDataFim').value = '';
+
+        let chartStatusInstance = null;
+        let chartSetorInstance = null;
+        let chartTurnoInstance = null;
+
+        function normalizarSetor(texto) {
+            const s = String(texto || '').toLowerCase();
+            if (s.includes('transmiss')) return 'Transmissão';
+            if (s.includes('motor')) return 'Motores';
+            if (s.includes('turbo')) return 'Turbo';
+            return texto || 'Outros';
+        }
+
+        function normalizarTurno(texto) {
+            const t = String(texto || '').toLowerCase();
+            if (t.includes('1')) return '1º Turno';
+            if (t.includes('2')) return '2º Turno';
+            return texto || '-';
+        }
+
+        function normalizarStatus(texto) {
+            const s = String(texto || 'PENDENTE').toUpperCase();
+            if (s.includes('CONCLU')) return 'Concluída';
+            if (s.includes('ANDAMENTO') || s.includes('INICIAD')) return 'Em Andamento';
+            return 'Pendente';
+        }
+
+        function atualizarOpcoesFrequencia(dados, valorSelecionado) {
+            const select = document.getElementById('filtroFrequencia');
+            const ciclos = [...new Set(dados.map(d => d.ciclo).filter(Boolean))].sort();
+            select.innerHTML = `<option value="Todos">Todas as frequências</option>` +
+                ciclos.map(c => `<option value="${c}" ${c === valorSelecionado ? 'selected' : ''}>${c}</option>`).join('');
+        }
+
+        async function carregarDashboard() {
+            const dtIni = document.getElementById('filtroDataInicio').value;
+            const dtFim = document.getElementById('filtroDataFim').value;
+            const setorSel = document.getElementById('filtroSetor').value;
+            const turnoSel = document.getElementById('filtroTurno').value;
+            const freqSel = document.getElementById('filtroFrequencia').value;
+            const statusSel = document.getElementById('filtroStatus').value;
+            const msg = document.getElementById('msgStatusDashboard');
+            msg.textContent = 'Carregando...';
+
+            let query = db
+                .from(TABLES.PROGRAMACOES)
+                .select('*')
+                .order('data_programacao', { ascending: false });
+
+            if (dtIni) query = query.gte('data_programacao', dtIni);
+            if (dtFim) query = query.lte('data_programacao', dtFim);
+
+            const { data, error } = await query;
+            if (error) {
+                console.error('Erro Supabase Dashboard:', error);
+                msg.textContent = 'Erro: ' + error.message;
+                document.getElementById('tbodyDashboard').innerHTML =
+                    `<tr><td colspan="8" class="p-6 text-center text-red-600 font-semibold">Erro ao ler Supabase: ${error.message}</td></tr>`;
+                return;
+            }
+
+            const todosRegistros = data || [];
+            atualizarOpcoesFrequencia(todosRegistros, freqSel);
+
+            const lista = todosRegistros.filter(item => {
+                const setorNorm = normalizarSetor(item.setor || item.local_equipamento);
+                const passaSetor = setorSel === 'Todos' || setorNorm === setorSel;
+
+                const turnoItem = String(item.turno || '').toLowerCase();
+                const passaTurno = turnoSel === 'Todos'
+                    || (turnoSel === '1º Turno' && turnoItem.includes('1'))
+                    || (turnoSel === '2º Turno' && turnoItem.includes('2'));
+
+                const passaFreq = freqSel === 'Todos' || (item.ciclo || '') === freqSel;
+                const stLabel = normalizarStatus(item.status);
+                const passaStatus = statusSel === 'Todos' || stLabel === statusSel;
+
+                return passaSetor && passaTurno && passaFreq && passaStatus;
+            });
+
+            let pendente = 0, andamento = 0, concluida = 0;
+            const contagemSetor = { Motores: 0, 'Transmissão': 0, Turbo: 0, Outros: 0 };
+            const contagemTurno = { '1º Turno': 0, '2º Turno': 0 };
+
+            lista.forEach(item => {
+                const stLabel = normalizarStatus(item.status);
+                if (stLabel === 'Concluída') concluida++;
+                else if (stLabel === 'Em Andamento') andamento++;
+                else pendente++;
+
+                const setorNorm = normalizarSetor(item.setor || item.local_equipamento);
+                if (contagemSetor[setorNorm] !== undefined) contagemSetor[setorNorm]++;
+                else contagemSetor.Outros++;
+
+                const tNorm = normalizarTurno(item.turno);
+                if (contagemTurno[tNorm] !== undefined) contagemTurno[tNorm]++;
+            });
+
+            const total = lista.length;
+            const aderencia = total > 0 ? Math.round((concluida / total) * 100) : 0;
+
+            document.getElementById('kpiTotal').textContent = total;
+            document.getElementById('kpiPendente').textContent = pendente;
+            document.getElementById('kpiAndamento').textContent = andamento;
+            document.getElementById('kpiConcluida').textContent = concluida;
+            document.getElementById('kpiAderencia').textContent = aderencia + '%';
+            msg.textContent = `${total} programação(ões) encontrada(s)`;
+
+            const tbody = document.getElementById('tbodyDashboard');
+            if (total === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" class="p-6 text-center text-amber-600 font-medium">Nenhuma programação retornada para os filtros selecionados.</td></tr>`;
+            } else {
+                tbody.innerHTML = lista.map(t => {
+                    const stLabel = normalizarStatus(t.status);
+                    const badge = stLabel === 'Concluída' ? 'bg-emerald-100 text-emerald-700'
+                        : stLabel === 'Em Andamento' ? 'bg-[#e0f2f4] text-[#006d7a]'
+                        : 'bg-orange-100 text-[#c95b0c]';
+                    return `
+                        <tr class="hover:bg-slate-50 border-b">
+                            <td class="p-2 border whitespace-nowrap">${formatarDataBR(t.data_programacao)}</td>
+                            <td class="p-2 border font-semibold">${t.setor || '-'}</td>
+                            <td class="p-2 border">${t.ciclo || '-'}</td>
+                            <td class="p-2 border">${t.local_equipamento || '-'}</td>
+                            <td class="p-2 border">${t.atividade || '-'}</td>
+                            <td class="p-2 border"><b>${normalizarTurno(t.turno)}</b><br><span class="text-slate-500">${t.responsavel_lider || ''}</span></td>
+                            <td class="p-2 border whitespace-nowrap text-[11px]">
+                                I: ${formatarDataHoraBR(t.inicio_em)}<br>
+                                T: ${formatarDataHoraBR(t.termino_em)}
+                            </td>
+                            <td class="p-2 border text-center">
+                                <span class="px-2 py-0.5 rounded-full font-semibold ${badge}">${stLabel}</span>
+                            </td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            if (chartStatusInstance) chartStatusInstance.destroy();
+            chartStatusInstance = new Chart(document.getElementById('chartStatus'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['Pendente', 'Em Andamento', 'Concluída'],
+                    datasets: [{
+                        data: [pendente, andamento, concluida],
+                        backgroundColor: ['#f18014', '#007e8b', '#10b981']
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false }
+            });
+
+            if (chartSetorInstance) chartSetorInstance.destroy();
+            chartSetorInstance = new Chart(document.getElementById('chartSetor'), {
+                type: 'bar',
+                data: {
+                    labels: ['Motores', 'Transmissão', 'Turbo', 'Outros'],
+                    datasets: [{
+                        label: 'Programações',
+                        data: [contagemSetor.Motores, contagemSetor['Transmissão'], contagemSetor.Turbo, contagemSetor.Outros],
+                        backgroundColor: ['#003c49', '#007e8b', '#f18014', '#94a3b8']
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+            });
+
+            if (chartTurnoInstance) chartTurnoInstance.destroy();
+            chartTurnoInstance = new Chart(document.getElementById('chartTurno'), {
+                type: 'bar',
+                data: {
+                    labels: ['1º Turno', '2º Turno'],
+                    datasets: [{
+                        label: 'Programações',
+                        data: [contagemTurno['1º Turno'], contagemTurno['2º Turno']],
+                        backgroundColor: ['#003c49', '#f18014']
+                    }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+            });
+        }
+
+        carregarDashboard();
+    </script>
+</body>
+</html>
