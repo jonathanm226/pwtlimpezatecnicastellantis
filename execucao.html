@@ -56,6 +56,48 @@
     <script>
         document.getElementById('filtroData').value = '';
 
+        let areasMap = new Map();
+        const AREAS_FALLBACK = {
+            'a7f9c403-0ef1-4bef-8b4b-df01d6776887': 'Motores',
+            'b060a0c3-196e-4558-8cfe-2e8528556a37': 'Transmissão',
+            'afa74dde-69fa-4ed8-9cac-3d839484ce5a': 'Turbo'
+        };
+
+        function normalizarSetor(texto) {
+            const s = String(texto || '')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase();
+            if (s.includes('transmiss') || s.includes('transmic')) return 'Transmissão';
+            if (s.includes('motor')) return 'Motores';
+            if (s.includes('turbo')) return 'Turbo';
+            return texto || '';
+        }
+
+        function obterUTE(t) {
+            if (t.area_id) {
+                const viaMapa = areasMap.get(t.area_id) || AREAS_FALLBACK[t.area_id];
+                if (viaMapa) return normalizarSetor(viaMapa);
+            }
+            const viaLocal = normalizarSetor(t.local_equipamento);
+            if (viaLocal === 'Motores' || viaLocal === 'Transmissão' || viaLocal === 'Turbo') return viaLocal;
+            return t.local_equipamento || '-';
+        }
+
+        async function garantirAreasCarregadas() {
+            if (areasMap.size > 0) return;
+            try {
+                const { data } = await db.from('limpeza_tecnica_pwt_areas').select('id, nome');
+                if (Array.isArray(data) && data.length > 0) {
+                    data.forEach(a => areasMap.set(a.id, normalizarSetor(a.nome)));
+                    return;
+                }
+            } catch (e) {
+                // usa fallback local
+            }
+            Object.entries(AREAS_FALLBACK).forEach(([id, nome]) => areasMap.set(id, nome));
+        }
+
         function normalizarTurno(texto) {
             const t = String(texto || '').toLowerCase();
             if (t.includes('1')) return '1º Turno';
@@ -74,6 +116,8 @@
             const container = document.getElementById('listaTarefas');
             const dataSel = document.getElementById('filtroData').value;
             const turnoSel = document.getElementById('filtroTurno').value;
+
+            await garantirAreasCarregadas();
 
             let query = db.from(TABLES.PROGRAMACOES).select('*').order('data_programacao', { ascending: false });
             if (dataSel) query = query.eq('data_programacao', dataSel);
@@ -95,17 +139,23 @@
                 const st = normalizarStatus(t.status);
                 const corBorda = st === 'Concluída' ? 'border-emerald-600' : st === 'Em Andamento' ? 'border-[#007e8b]' : 'border-[#f18014]';
                 const badgeCls = st === 'Concluída' ? 'bg-emerald-100 text-emerald-700' : st === 'Em Andamento' ? 'bg-[#e0f2f4] text-[#006d7a]' : 'bg-orange-100 text-[#c95b0c]';
+                const ute = obterUTE(t);
+                const cicloLabel = t.ciclo ? `Ciclo ${t.ciclo}` : '-';
+                const uteBadge = t.ciclo ? `${ute} (${t.ciclo})` : ute;
+                const localOuCiclo = t.local_equipamento || cicloLabel;
                 return `
                     <div class="bg-white rounded-xl shadow-sm border border-[#e0e9ea] p-4 border-l-4 ${corBorda} space-y-2">
                         <div class="flex justify-between items-start gap-2">
                             <div>
-                                <p class="text-xs font-bold text-[#4b676d]">${formatarDataBR(t.data_programacao)} • ${t.setor || '-'} • ${t.local_equipamento || '-'}</p>
+                                <p class="text-xs font-bold text-[#4b676d]">${formatarDataBR(t.data_programacao)} • ${t.setor || '-'} • ${localOuCiclo}</p>
                                 <h3 class="font-bold text-[#003c49] text-sm mt-0.5">${t.atividade || '-'}</h3>
                             </div>
-                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${badgeCls}">${st}</span>
+                            <span class="text-[11px] font-bold px-2 py-0.5 rounded-full shrink-0 ${badgeCls}">${st}</span>
                         </div>
-                        <p class="text-xs text-[#4b676d]">
-                            <b>Turno:</b> ${normalizarTurno(t.turno)} | <b>Líder:</b> ${t.responsavel_lider || '-'} | <b>CAF:</b> ${t.caf || '-'} | <b>Col:</b> ${t.coluna_proxima || '-'}
+                        <p class="text-xs text-[#4b676d] leading-relaxed">
+                            <b>Turno:</b> ${normalizarTurno(t.turno)} | <b>Líder:</b> ${t.responsavel_lider || '-'}
+                            <span class="inline-block ml-1 px-1.5 py-0.5 rounded bg-[#e8f0f1] text-[#003c49] font-semibold text-[11px]">UTE: ${uteBadge}</span>
+                            | <b>CAF:</b> ${t.caf || '-'} | <b>Col:</b> ${t.coluna_proxima || '-'}
                         </p>
                         <div class="text-[11px] text-[#4b676d] flex flex-wrap gap-3">
                             <span><b>Início:</b> ${formatarDataHoraBR(t.inicio_em)}</span>
