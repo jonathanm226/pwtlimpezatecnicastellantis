@@ -9,6 +9,7 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="config.js"></script>
+    <style id="pageOrientationStyle">@page { size: A4 portrait; margin: 10mm; }</style>
     <style>
         :root {
             --vs-dark: #00191e;
@@ -21,14 +22,139 @@
             background: linear-gradient(135deg, #00191e 0%, #003c49 65%, #00525f 100%);
             border-bottom: 4px solid #f18014;
         }
+        .vs-login-bg {
+            background: linear-gradient(135deg, #00191e 0%, #003c49 60%, #00525f 100%);
+        }
+        /* Estilos do Formulário de Acompanhamento Semanal (PDF Landscape) */
+        .semanal-doc {
+            font-family: Arial, Helvetica, sans-serif;
+            color: #000;
+            background: #fff;
+            width: 100%;
+        }
+        .semanal-table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+            font-size: 7.5pt;
+            line-height: 1.15;
+        }
+        .semanal-table th,
+        .semanal-table td {
+            border: 0.75pt solid #000;
+            padding: 2px 3px;
+            vertical-align: middle;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+        }
+        .semanal-table thead {
+            display: table-header-group;
+        }
+        .semanal-table tr {
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+        .semanal-th {
+            background-color: #bfbfbf !important;
+            color: #000;
+            font-weight: 700;
+            text-align: center;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+        .semanal-vhead {
+            writing-mode: vertical-rl;
+            transform: rotate(180deg);
+            white-space: nowrap;
+            font-size: 6.5pt;
+            font-weight: 700;
+            line-height: 1;
+            margin: 0 auto;
+            padding: 2px 0;
+        }
+        .semanal-date-v {
+            writing-mode: vertical-rl;
+            transform: rotate(180deg);
+            white-space: nowrap;
+            font-size: 6pt;
+            font-weight: 600;
+            line-height: 1;
+            margin: 0 auto;
+            padding: 2px 0;
+        }
+        .semanal-dia-ativo {
+            background-color: #00b050 !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+        }
+        .semanal-assinaturas {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 28px;
+            margin-top: 22px;
+            padding: 0 24px;
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+        .semanal-assinatura-linha {
+            border-top: 1px solid #000;
+            padding-top: 3px;
+            text-align: center;
+            font-size: 7pt;
+            font-weight: 700;
+            text-transform: uppercase;
+        }
         @media print {
             .no-print { display: none !important; }
-            body { background: white !important; }
-            #areaImpressaoOS { display: block !important; }
+            html, body {
+                background: #fff !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
+            }
+            body.print-os #areaImpressaoOS { display: block !important; }
+            body.print-os #areaImpressaoSemanal { display: none !important; }
+            body.print-semanal #areaImpressaoSemanal { display: block !important; }
+            body.print-semanal #areaImpressaoOS { display: none !important; }
         }
     </style>
 </head>
 <body class="bg-[#f4f7f7] text-[#00191e] min-h-screen">
+    <!-- Tela de Login Restrito (Planejamento) -->
+    <div id="telaLoginPlanejamento" class="vs-login-bg min-h-screen flex items-center justify-center p-4 no-print">
+        <div class="bg-white rounded-2xl shadow-2xl border-t-4 border-[#f18014] w-full max-w-sm p-7 space-y-5">
+            <div class="flex flex-col items-center text-center space-y-2">
+                <img src="logo-verzani.svg" alt="Verzani & Sandrini" class="h-12 w-auto">
+                <div>
+                    <h1 class="text-lg font-bold text-[#003c49]">Acesso Restrito — Planejamento</h1>
+                    <p class="text-xs text-[#4b676d]">Limpeza Técnica Industrial | PWT</p>
+                </div>
+            </div>
+            <form onsubmit="autenticarPlanejamento(event)" class="space-y-4">
+                <div>
+                    <label for="loginId" class="block text-xs font-semibold text-[#003c49] mb-1">ID de Login</label>
+                    <input type="text" id="loginId" inputmode="numeric" autocomplete="username" required placeholder="Digite seu ID" class="w-full border border-[#c7d6d8] rounded-lg px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#007e8b] focus:border-[#007e8b]">
+                </div>
+                <div>
+                    <label for="loginSenha" class="block text-xs font-semibold text-[#003c49] mb-1">Senha</label>
+                    <div class="relative">
+                        <input type="password" id="loginSenha" autocomplete="current-password" required placeholder="Digite sua senha" class="w-full border border-[#c7d6d8] rounded-lg px-3 py-2 pr-14 text-sm outline-none focus:ring-2 focus:ring-[#007e8b] focus:border-[#007e8b]">
+                        <button type="button" onclick="alternarVisibilidadeSenha()" id="btnToggleSenha" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-semibold text-[#007e8b] hover:text-[#003c49]">Mostrar</button>
+                    </div>
+                </div>
+                <p id="loginErro" class="hidden text-xs text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2 font-medium"></p>
+                <button type="submit" class="w-full bg-[#f18014] hover:bg-[#e85d27] text-white font-semibold py-2.5 rounded-lg shadow-sm transition text-sm">
+                    Entrar no Planejamento
+                </button>
+            </form>
+            <div class="text-center pt-1">
+                <a href="index.html" class="text-xs text-[#007e8b] hover:text-[#003c49] font-medium">← Voltar ao Dashboard</a>
+            </div>
+        </div>
+    </div>
+
+    <div id="conteudoPainel" class="hidden">
     <header class="vs-header text-white shadow-md no-print">
         <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-wrap justify-between items-center gap-3">
             <div class="flex items-center gap-3">
@@ -40,10 +166,11 @@
                     <p class="text-xs text-[#cde3e6]">Limpeza Técnica Industrial | Motores, Transmissão e Turbo</p>
                 </div>
             </div>
-            <nav class="flex gap-2 text-sm">
+            <nav class="flex flex-wrap gap-2 text-sm items-center">
                 <a href="index.html" class="px-3.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[#f0f2ed] transition">Dashboard</a>
                 <a href="painel.html" class="px-3.5 py-1.5 rounded-lg bg-[#f18014] hover:bg-[#e85d27] text-white font-semibold shadow-sm transition">Planejamento</a>
                 <a href="execucao.html" class="px-3.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[#f0f2ed] transition">Líderes (Mobile)</a>
+                <button type="button" onclick="sairPlanejamento()" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-red-600/80 text-[#f0f2ed] text-xs font-semibold border border-white/20 transition" title="Encerrar sessão">Sair</button>
             </nav>
         </div>
     </header>
@@ -145,8 +272,8 @@
 
             <div class="bg-[#f4f8f8] border border-[#cde0e2] border-l-4 border-l-[#f18014] rounded-lg p-3.5 flex flex-wrap items-end justify-between gap-3">
                 <div class="space-y-0.5">
-                    <h3 class="text-sm font-bold text-[#003c49]">Gerar Sequenciamento 2027</h3>
-                    <p class="text-[11px] text-[#4b676d]">Seg–sex • Baseado em <code>ultima_lt</code> + <code>intervalo_dias</code> • Parada ignorada: 02/01 a 09/01/2027 • 2915 Granilhadora Pangborn/Pangborg: toda segunda</p>
+                    <h3 class="text-sm font-bold text-[#003c49]">Formulário de Acompanhamento Semanal (PDF para Líder)</h3>
+                    <p class="text-[11px] text-[#4b676d]">Formato paisagem A4 (seg–dom) • Baseado em programação salva ou cálculo <code>ultima_lt</code> + <code>intervalo_dias</code> • 2915 Granilhadora Pangborn/Pangborg: toda segunda</p>
                 </div>
                 <div class="flex flex-wrap items-end gap-2 text-xs">
                     <div>
@@ -155,14 +282,34 @@
                     </div>
                     <div>
                         <label for="dataFim" class="block text-[11px] font-medium text-[#003c49] mb-0.5">Data Fim</label>
-                        <input type="date" id="dataFim" value="2027-03-31" class="border border-[#c7d6d8] rounded-lg px-2.5 py-1.5 bg-white outline-none focus:ring-2 focus:ring-[#007e8b]">
+                        <input type="date" id="dataFim" value="2027-01-15" class="border border-[#c7d6d8] rounded-lg px-2.5 py-1.5 bg-white outline-none focus:ring-2 focus:ring-[#007e8b]">
                     </div>
-                    <button type="button" id="btnGerarSequenciamento" onclick="gerarSequenciamento()" class="bg-[#f18014] hover:bg-[#e85d27] disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold px-4 py-1.5 rounded-lg shadow-sm transition">
-                        Gerar Sequenciamento
+                    <div>
+                        <label for="pdfFiltroTurno" class="block text-[11px] font-medium text-[#003c49] mb-0.5">Turno</label>
+                        <select id="pdfFiltroTurno" class="border border-[#c7d6d8] rounded-lg px-2.5 py-1.5 bg-white outline-none focus:ring-2 focus:ring-[#007e8b]">
+                            <option value="Todos">Todos (Izaquiane / Jorcilei)</option>
+                            <option value="1º Turno">1º Turno (Jorcilei)</option>
+                            <option value="2º Turno">2º Turno (Izaquiane)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="pdfFiltroOficina" class="block text-[11px] font-medium text-[#003c49] mb-0.5">Oficina</label>
+                        <select id="pdfFiltroOficina" class="border border-[#c7d6d8] rounded-lg px-2.5 py-1.5 bg-white outline-none focus:ring-2 focus:ring-[#007e8b]">
+                            <option value="Todas">Todas</option>
+                            <option value="Motores">Motores</option>
+                            <option value="Transmissão">Transmissão</option>
+                            <option value="Turbo">Turbo</option>
+                        </select>
+                    </div>
+                    <button type="button" id="btnExtrairPDFSemanal" onclick="gerarFormularioSemanalPDF()" class="bg-[#f18014] hover:bg-[#e85d27] disabled:opacity-50 disabled:cursor-not-allowed text-white font-semibold px-4 py-1.5 rounded-lg shadow-sm transition">
+                        Gerar e Extrair PDF Semanal
                     </button>
                 </div>
             </div>
-            <p id="statusSequenciamento" class="text-xs text-[#4b676d] hidden"></p>
+            <div id="statusSemanalBox" class="hidden flex flex-wrap items-center justify-between gap-2 bg-[#e8f0f1] border border-[#c7d6d8] rounded-lg px-3 py-2 text-xs text-[#003c49]">
+                <span id="statusSequenciamento"></span>
+                <button type="button" onclick="reimprimirFormularioSemanal()" class="bg-[#003c49] hover:bg-[#00525f] text-white font-semibold px-3 py-1 rounded transition">Reimprimir PDF</button>
+            </div>
 
             <div class="overflow-x-auto">
                 <table class="w-full text-xs text-left border-collapse">
@@ -183,6 +330,9 @@
             </div>
         </section>
     </main>
+    </div>
+
+    <div id="areaImpressaoSemanal" class="hidden"></div>
 
     <div id="areaImpressaoOS" class="hidden p-8 max-w-3xl mx-auto text-[#00191e]">
         <div class="border-2 border-[#003c49] p-6">
@@ -342,6 +492,9 @@
             document.getElementById('osColab').textContent = p.num_colaboradores || 1;
             document.getElementById('osAtividade').textContent = p.atividade || '-';
             document.getElementById('osObs').textContent = p.observacoes || '';
+            document.getElementById('pageOrientationStyle').textContent = '@page { size: A4 portrait; margin: 10mm; }';
+            document.body.classList.remove('print-semanal');
+            document.body.classList.add('print-os');
             window.print();
         }
 
@@ -726,9 +879,86 @@
             };
         }
 
-        async function gerarSequenciamento() {
+        const AUTH_ID_PADRAO = '324035';
+        const AUTH_SENHA_PADRAO = '35115210';
+        const AUTH_STORAGE_KEY = 'pwt_planejamento_auth';
+
+        function alternarVisibilidadeSenha() {
+            const input = document.getElementById('loginSenha');
+            const btn = document.getElementById('btnToggleSenha');
+            const mostrar = input.type === 'password';
+            input.type = mostrar ? 'text' : 'password';
+            btn.textContent = mostrar ? 'Ocultar' : 'Mostrar';
+        }
+
+        function liberarPainelAutenticado() {
+            document.getElementById('telaLoginPlanejamento').classList.add('hidden');
+            document.getElementById('conteudoPainel').classList.remove('hidden');
+            carregarProgramacoes();
+        }
+
+        function autenticarPlanejamento(event) {
+            event.preventDefault();
+            const idDigitado = String(document.getElementById('loginId').value || '').trim();
+            const senhaDigitada = String(document.getElementById('loginSenha').value || '').trim();
+            const erroEl = document.getElementById('loginErro');
+
+            if (idDigitado === AUTH_ID_PADRAO && senhaDigitada === AUTH_SENHA_PADRAO) {
+                sessionStorage.setItem(AUTH_STORAGE_KEY, 'ok');
+                erroEl.classList.add('hidden');
+                erroEl.textContent = '';
+                liberarPainelAutenticado();
+            } else {
+                erroEl.textContent = 'ID de login ou senha inválidos. Acesso exclusivo autorizado.';
+                erroEl.classList.remove('hidden');
+                document.getElementById('loginSenha').value = '';
+                document.getElementById('loginSenha').focus();
+            }
+        }
+
+        function sairPlanejamento() {
+            sessionStorage.removeItem(AUTH_STORAGE_KEY);
+            document.getElementById('conteudoPainel').classList.add('hidden');
+            document.getElementById('telaLoginPlanejamento').classList.remove('hidden');
+            document.getElementById('loginId').value = '';
+            document.getElementById('loginSenha').value = '';
+            document.getElementById('loginErro').classList.add('hidden');
+        }
+
+        function escapeHtml(texto) {
+            return String(texto ?? '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function segundaDaSemana(date) {
+            const d = new Date(date.getTime());
+            const dow = d.getDay();
+            const diff = dow === 0 ? -6 : 1 - dow;
+            d.setDate(d.getDate() + diff);
+            return d;
+        }
+
+        function reimprimirFormularioSemanal() {
+            const container = document.getElementById('areaImpressaoSemanal');
+            if (!container.innerHTML.trim()) {
+                alert('Gere primeiro o formulário semanal.');
+                return;
+            }
+            document.getElementById('pageOrientationStyle').textContent = '@page { size: A4 landscape; margin: 6mm; }';
+            document.body.classList.remove('print-os');
+            document.body.classList.add('print-semanal');
+            window.print();
+        }
+
+        async function gerarFormularioSemanalPDF() {
             const dtIniStr = document.getElementById('dataInicio').value;
             const dtFimStr = document.getElementById('dataFim').value;
+            const turnoFiltro = document.getElementById('pdfFiltroTurno').value;
+            const oficinaFiltro = document.getElementById('pdfFiltroOficina').value;
             const dtIni = parseDataISO(dtIniStr);
             const dtFim = parseDataISO(dtFimStr);
 
@@ -741,171 +971,319 @@
                 return;
             }
 
-            if (!Array.isArray(bancoCache) || bancoCache.length === 0) {
-                await carregarBancoAtividades();
-            }
-            if (!Array.isArray(bancoCache) || bancoCache.length === 0) {
-                alert('Não há atividades carregadas no bancoCache para gerar o sequenciamento.');
-                return;
-            }
-
-            const ativas = bancoCache.filter(a => a.ativa !== false);
-            const { mapaTurnos, qtdTransmTotal, qtdTransm2T, qtdTransm1T } = mapearTurnosPorAtividade(ativas);
-
-            const registros = [];
-            const contagemOficina = { Motores: 0, 'Transmissão': 0, Turbo: 0, Outros: 0 };
-            const contagemTurno = { '1º Turno': 0, '2º Turno': 0 };
-            let ignoradasSemCiclo = 0;
-            let qtdPangborn = 0;
-
-            ativas.forEach(a => {
-                const ehPangborn = ehGranilhadoraPangborn2915(a);
-                const intervaloDias = obterIntervaloDiasAtividade(a);
-                if (!intervaloDias) {
-                    ignoradasSemCiclo++;
-                    return;
-                }
-
-                const setorNorm = obterOficinaAtividade(a);
-                const chave = chaveAtividade(a, setorNorm);
-                const turno = mapaTurnos.get(chave) === '2º Turno' ? '2º Turno' : '1º Turno';
-                const lider = REGRAS.LIDERES_POR_TURNO[turno];
-
-                const montarRegistro = (dataISO) => ({
-                    data_programacao: dataISO,
-                    area_id: a.area_id || null,
-                    atividade_id: a.id,
-                    numero_item: a.numero_item,
-                    ciclo: a.ciclo,
-                    setor: a.setor,
-                    local_equipamento: a.local_equipamento,
-                    atividade: a.atividade,
-                    caf: a.caf,
-                    coluna_proxima: a.coluna_proxima,
-                    turno: turno,
-                    responsavel_lider: lider,
-                    tempo_total_hh: Number(a.tempo_total_hh || 0),
-                    num_colaboradores: Number(a.num_colaboradores || 1),
-                    tipo: a.tipo || 'PROGRAMADA',
-                    status: 'PENDENTE'
-                });
-
-                const registrarData = (dataISO) => {
-                    registros.push(montarRegistro(dataISO));
-                    if (contagemOficina[setorNorm] !== undefined) contagemOficina[setorNorm]++;
-                    else contagemOficina.Outros++;
-                    contagemTurno[turno]++;
-                    if (ehPangborn) qtdPangborn++;
-                };
-
-                if (ehPangborn) {
-                    // Regra específica: 2915 GRANILHADORA PANGBORN/PANGBORG sempre toda segunda-feira
-                    let dataSegunda = proximaSegunda(dtIni);
-                    while (dataSegunda <= dtFim) {
-                        const dataISO = formatarDataISO(dataSegunda);
-                        if (!estaNoPeriodoParada(dataISO)) {
-                            registrarData(dataISO);
-                        }
-                        dataSegunda = adicionarDias(dataSegunda, 7);
-                    }
-                    return;
-                }
-
-                const baseUltimaLT = a.ultima_lt ? parseDataISO(a.ultima_lt) : null;
-                let dataCursor = baseUltimaLT ? adicionarDias(baseUltimaLT, intervaloDias) : new Date(dtIni.getTime());
-
-                while (dataCursor < dtIni) {
-                    const ag = ajustarParaDiaUtil(dataCursor);
-                    if (ag >= dtIni) {
-                        dataCursor = ag;
-                        break;
-                    }
-                    dataCursor = adicionarDias(dataCursor, intervaloDias);
-                }
-
-                while (dataCursor <= dtFim) {
-                    const dataAgendamento = ajustarParaDiaUtil(dataCursor);
-                    if (dataAgendamento > dtFim) break;
-
-                    const dataISO = formatarDataISO(dataAgendamento);
-                    if (!estaNoPeriodoParada(dataISO)) {
-                        registrarData(dataISO);
-                    }
-
-                    dataCursor = adicionarDias(dataAgendamento, intervaloDias);
-                }
-            });
-
-            if (registros.length === 0) {
-                alert('Nenhum registro gerado para o período informado. Verifique as datas e o banco de atividades.');
-                return;
-            }
-
-            const TAMANHO_LOTE = 200;
-            const totalLotes = Math.ceil(registros.length / TAMANHO_LOTE);
-            const resumoLinhas = [
-                `Confirmar geração do sequenciamento de ${formatarDataBR(dtIniStr)} a ${formatarDataBR(dtFimStr)}?`,
-                '',
-                `Total de registros a criar: ${registros.length}`,
-                '',
-                'Por oficina:',
-                `- Motores: ${contagemOficina.Motores}`,
-                `- Transmissão: ${contagemOficina['Transmissão']}`,
-                `- Turbo: ${contagemOficina.Turbo}`,
-                ...(contagemOficina.Outros > 0 ? [`- Outros: ${contagemOficina.Outros}`] : []),
-                '',
-                'Por turno:',
-                `- 1º Turno (${REGRAS.LIDERES_POR_TURNO['1º Turno']}): ${contagemTurno['1º Turno']}`,
-                `- 2º Turno (${REGRAS.LIDERES_POR_TURNO['2º Turno']}): ${contagemTurno['2º Turno']}`,
-                '',
-                `Transmissão (atividades distintas): ${qtdTransmTotal} (${qtdTransm2T} no 2ºT / ${qtdTransm1T} no 1ºT)`,
-                ...(qtdPangborn > 0 ? [`2915 Granilhadora Pangborn/Pangborg (toda segunda): ${qtdPangborn} ocorrência(s)`] : []),
-                ...(ignoradasSemCiclo > 0 ? [`Atividades ignoradas (sem intervalo_dias/frequência válida): ${ignoradasSemCiclo}`] : []),
-                '',
-                'Parada ignorada: 02/01/2027 a 09/01/2027 | Apenas seg–sex.',
-                `Envio em ${totalLotes} lote(s) de até ${TAMANHO_LOTE} registros.`
-            ];
-
-            if (!confirm(resumoLinhas.join('\n'))) return;
-
-            const btn = document.getElementById('btnGerarSequenciamento');
+            const btn = document.getElementById('btnExtrairPDFSemanal');
+            const statusBox = document.getElementById('statusSemanalBox');
             const statusEl = document.getElementById('statusSequenciamento');
             btn.disabled = true;
-            btn.textContent = 'Gerando...';
-            statusEl.className = 'text-xs text-blue-700 font-medium';
-            statusEl.classList.remove('hidden');
+            btn.textContent = 'Preparando PDF...';
 
-            let inseridos = 0;
             try {
-                for (let i = 0; i < registros.length; i += TAMANHO_LOTE) {
-                    const lote = registros.slice(i, i + TAMANHO_LOTE);
-                    const numeroLote = Math.floor(i / TAMANHO_LOTE) + 1;
-                    statusEl.textContent = `Enviando lote ${numeroLote}/${totalLotes} (${inseridos}/${registros.length} gravados)...`;
-
-                    const { error } = await db.from(TABLES.PROGRAMACOES).insert(lote);
-                    if (error) {
-                        throw new Error(`Erro no lote ${numeroLote}/${totalLotes} (${inseridos} gravado(s) antes do erro): ${error.message}`);
-                    }
-                    inseridos += lote.length;
+                if (!Array.isArray(bancoCache) || bancoCache.length === 0) {
+                    await carregarBancoAtividades();
                 }
 
-                statusEl.className = 'text-xs text-emerald-700 font-semibold';
-                statusEl.textContent = `Concluído! ${inseridos} registro(s) gravado(s) com status PENDENTE.`;
-                alert(`Sequenciamento concluído!\n${inseridos} registro(s) inserido(s) em ${totalLotes} lote(s).`);
-                await carregarProgramacoes();
+                // Monta mapa de atividades do banco para enriquecer intervalo_dias quando vier da tabela programacoes
+                const bancoPorId = new Map();
+                const ativas = (bancoCache || []).filter(a => a.ativa !== false);
+                ativas.forEach(a => bancoPorId.set(String(a.id), a));
+
+                // Tenta buscar primeiro as programações já salvas no Supabase para o período
+                const { data: progSalvas, error: errProg } = await db
+                    .from(TABLES.PROGRAMACOES)
+                    .select('*')
+                    .gte('data_programacao', dtIniStr)
+                    .lte('data_programacao', dtFimStr)
+                    .order('data_programacao', { ascending: true });
+
+                let registrosPeriodo = [];
+                let origemDados = '';
+
+                if (!errProg && Array.isArray(progSalvas) && progSalvas.length > 0) {
+                    origemDados = 'programações salvas no Supabase';
+                    registrosPeriodo = progSalvas.map(p => {
+                        const baseBanco = p.atividade_id ? bancoPorId.get(String(p.atividade_id)) : null;
+                        const oficina = obterOficinaAtividade({
+                            area_id: p.area_id || (baseBanco ? baseBanco.area_id : null),
+                            setor: p.setor,
+                            local_equipamento: p.local_equipamento
+                        });
+                        const intervalo = baseBanco ? obterIntervaloDiasAtividade(baseBanco) : null;
+                        const turnoNorm = normalizarTurno(p.turno);
+                        const turnoFinal = turnoNorm === '2º Turno' ? '2º Turno' : '1º Turno';
+                        return {
+                            data_programacao: String(p.data_programacao || '').split('T')[0],
+                            atividade_id: p.atividade_id || '',
+                            numero_item: p.numero_item || (baseBanco ? baseBanco.numero_item : '') || '',
+                            ciclo: p.ciclo || (baseBanco ? baseBanco.ciclo : '') || '',
+                            setor: p.setor || '',
+                            local_equipamento: p.local_equipamento || '',
+                            caf: p.caf || (baseBanco ? baseBanco.caf : '') || '',
+                            atividade: p.atividade || '',
+                            intervalo_dias: intervalo || (baseBanco ? baseBanco.intervalo_dias : '') || '',
+                            turno: turnoFinal,
+                            oficina: oficina
+                        };
+                    });
+                } else {
+                    origemDados = 'projeção do Banco de Atividades';
+                    const { mapaTurnos } = mapearTurnosPorAtividade(ativas);
+
+                    ativas.forEach(a => {
+                        const ehPangborn = ehGranilhadoraPangborn2915(a);
+                        const intervaloDias = obterIntervaloDiasAtividade(a);
+                        if (!intervaloDias) return;
+
+                        const oficina = obterOficinaAtividade(a);
+                        const chave = chaveAtividade(a, oficina);
+                        const turno = mapaTurnos.get(chave) === '2º Turno' ? '2º Turno' : '1º Turno';
+
+                        const addOcc = (dataISO) => {
+                            registrosPeriodo.push({
+                                data_programacao: dataISO,
+                                atividade_id: a.id || '',
+                                numero_item: a.numero_item || '',
+                                ciclo: a.ciclo || '',
+                                setor: a.setor || '',
+                                local_equipamento: a.local_equipamento || '',
+                                caf: a.caf || '',
+                                atividade: a.atividade || '',
+                                intervalo_dias: intervaloDias,
+                                turno: turno,
+                                oficina: oficina
+                            });
+                        };
+
+                        if (ehPangborn) {
+                            let dSeg = proximaSegunda(dtIni);
+                            while (dSeg <= dtFim) {
+                                const iso = formatarDataISO(dSeg);
+                                if (!estaNoPeriodoParada(iso)) addOcc(iso);
+                                dSeg = adicionarDias(dSeg, 7);
+                            }
+                            return;
+                        }
+
+                        const baseUltimaLT = a.ultima_lt ? parseDataISO(a.ultima_lt) : null;
+                        let dataCursor = baseUltimaLT ? adicionarDias(baseUltimaLT, intervaloDias) : new Date(dtIni.getTime());
+
+                        while (dataCursor < dtIni) {
+                            const ag = ajustarParaDiaUtil(dataCursor);
+                            if (ag >= dtIni) {
+                                dataCursor = ag;
+                                break;
+                            }
+                            dataCursor = adicionarDias(dataCursor, intervaloDias);
+                        }
+
+                        while (dataCursor <= dtFim) {
+                            const ag = ajustarParaDiaUtil(dataCursor);
+                            if (ag > dtFim) break;
+                            const iso = formatarDataISO(ag);
+                            if (!estaNoPeriodoParada(iso)) addOcc(iso);
+                            dataCursor = adicionarDias(ag, intervaloDias);
+                        }
+                    });
+                }
+
+                // Aplica filtros de turno e oficina
+                registrosPeriodo = registrosPeriodo.filter(r => {
+                    const okTurno = turnoFiltro === 'Todos' || r.turno === turnoFiltro;
+                    const okOficina = oficinaFiltro === 'Todas' || r.oficina === oficinaFiltro;
+                    return okTurno && okOficina;
+                });
+
+                if (registrosPeriodo.length === 0) {
+                    alert('Nenhuma atividade encontrada para os filtros e datas informados.');
+                    return;
+                }
+
+                // Define as semanas (seg–dom) cobertas pelo período selecionado
+                const semanasMap = new Map();
+                registrosPeriodo.forEach(r => {
+                    const d = parseDataISO(r.data_programacao);
+                    if (!d) return;
+                    const seg = segundaDaSemana(d);
+                    const segISO = formatarDataISO(seg);
+                    if (!semanasMap.has(segISO)) {
+                        semanasMap.set(segISO, { seg, itensMap: new Map() });
+                    }
+                    const semanaObj = semanasMap.get(segISO);
+                    const chaveLinha = `${r.atividade_id || r.numero_item}|${r.ciclo}|${r.setor}|${r.caf}|${r.atividade}|${r.turno}`;
+                    if (!semanaObj.itensMap.has(chaveLinha)) {
+                        semanaObj.itensMap.set(chaveLinha, {
+                            ...r,
+                            datasSet: new Set()
+                        });
+                    }
+                    semanaObj.itensMap.get(chaveLinha).datasSet.add(r.data_programacao);
+                });
+
+                const liderTexto = turnoFiltro === '1º Turno'
+                    ? `LÍDER: ${REGRAS.LIDERES_POR_TURNO['1º Turno'].toUpperCase()}`
+                    : turnoFiltro === '2º Turno'
+                    ? `LÍDER: ${REGRAS.LIDERES_POR_TURNO['2º Turno'].toUpperCase()}`
+                    : 'LÍDER: IZAQUIANE / JORCILEI';
+
+                const subOficina = oficinaFiltro !== 'Todas' ? ` — ${oficinaFiltro.toUpperCase()}` : '';
+                const nomesDias = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
+
+                const semanasOrdenadas = Array.from(semanasMap.entries()).sort(([a], [b]) => a.localeCompare(b));
+                let totalLinhasPDF = 0;
+
+                const htmlSemanas = semanasOrdenadas.map(([, semObj], semIdx) => {
+                    const diasSemana = Array.from({ length: 7 }, (_, idx) => {
+                        const d = adicionarDias(semObj.seg, idx);
+                        return {
+                            iso: formatarDataISO(d),
+                            br: formatarDataBR(formatarDataISO(d)),
+                            label: nomesDias[idx],
+                            idx
+                        };
+                    });
+
+                    // Ordena linhas em "escada" por primeiro dia agendado, depois Setor (ciclo), depois Item
+                    const linhas = Array.from(semObj.itensMap.values()).sort((a, b) => {
+                        const minA = Array.from(a.datasSet).sort()[0] || '';
+                        const minB = Array.from(b.datasSet).sort()[0] || '';
+                        if (minA !== minB) return minA.localeCompare(minB);
+                        const cmpCiclo = String(a.ciclo || '').localeCompare(String(b.ciclo || ''), 'pt-BR', { numeric: true });
+                        if (cmpCiclo !== 0) return cmpCiclo;
+                        return String(a.numero_item || '').localeCompare(String(b.numero_item || ''), 'pt-BR', { numeric: true });
+                    });
+
+                    totalLinhasPDF += linhas.length;
+
+                    const linhasHtml = linhas.map(item => {
+                        const turnoNum = item.turno === '2º Turno' ? '2' : '1';
+                        const celulasDias = diasSemana.map(dia => {
+                            const ativo = item.datasSet.has(dia.iso);
+                            return `<td class="${ativo ? 'semanal-dia-ativo' : ''}"></td>`;
+                        }).join('');
+
+                        return `
+                            <tr>
+                                <td style="text-align:center;font-weight:700;">${escapeHtml(item.numero_item || '-')}</td>
+                                <td style="text-align:center;font-weight:700;">${escapeHtml(item.ciclo || '-')}</td>
+                                <td style="font-weight:700;">${escapeHtml(item.setor || item.local_equipamento || '-')}</td>
+                                <td style="text-align:center;">${escapeHtml(item.caf || '-')}</td>
+                                <td>${escapeHtml(item.atividade || '-')}</td>
+                                <td style="text-align:center;">${escapeHtml(item.intervalo_dias || '')}</td>
+                                <td></td>
+                                <td></td>
+                                <td></td>
+                                <td style="text-align:center;font-weight:700;">${turnoNum}</td>
+                                <td></td>
+                                ${celulasDias}
+                            </tr>
+                        `;
+                    }).join('');
+
+                    const thDiasDatas = diasSemana.map(dia => `
+                        <th style="background:#fff;padding:2px 1px;vertical-align:bottom;height:52px;">
+                            <div class="semanal-date-v">${dia.br}</div>
+                        </th>
+                    `).join('');
+
+                    const thDiasLabels = diasSemana.map(dia => {
+                        const cor = dia.idx === 6 ? '#dc2626' : dia.idx === 5 ? '#0284c7' : '#000';
+                        return `<th style="background:#fff;text-align:center;font-size:6.5pt;font-weight:700;padding:1px;color:${cor};">${dia.label}</th>`;
+                    }).join('');
+
+                    const pageBreak = semIdx > 0 ? 'page-break-before: always; break-before: page;' : '';
+
+                    return `
+                        <div class="semanal-doc" style="${pageBreak}">
+                            <table class="semanal-table" style="margin-bottom:0;">
+                                <colgroup>
+                                    <col style="width:46px;">
+                                    <col style="width:36px;">
+                                    <col style="width:140px;">
+                                    <col style="width:74px;">
+                                    <col style="width:auto;">
+                                    <col style="width:20px;">
+                                    <col style="width:18px;">
+                                    <col style="width:18px;">
+                                    <col style="width:18px;">
+                                    <col style="width:18px;">
+                                    <col style="width:118px;">
+                                    <col style="width:20px;">
+                                    <col style="width:20px;">
+                                    <col style="width:20px;">
+                                    <col style="width:20px;">
+                                    <col style="width:20px;">
+                                    <col style="width:20px;">
+                                    <col style="width:20px;">
+                                </colgroup>
+                                <thead>
+                                    <tr>
+                                        <th colspan="2" style="background:#fff;text-align:center;padding:3px;">
+                                            <img src="logo-verzani.svg" alt="Verzani & Sandrini" style="height:22px;width:auto;display:inline-block;">
+                                        </th>
+                                        <th colspan="16" style="background:#fff;text-align:center;font-size:10.5pt;font-weight:700;padding:4px;">
+                                            Programação de Limpeza Técnica${subOficina}
+                                        </th>
+                                    </tr>
+                                    <tr>
+                                        <th colspan="11" style="background:#fff;text-align:center;font-size:7pt;font-weight:700;padding:2px;">
+                                            ${escapeHtml(liderTexto)} &nbsp;|&nbsp; Semana: ${diasSemana[0].br} a ${diasSemana[6].br}
+                                        </th>
+                                        <th colspan="7" class="semanal-th" style="font-size:6.5pt;padding:2px;">
+                                            PROGRAMAÇÃO SEMANAL
+                                        </th>
+                                    </tr>
+                                    <tr>
+                                        <th rowspan="2" class="semanal-th">Ciclo</th>
+                                        <th rowspan="2" class="semanal-th">Setor</th>
+                                        <th rowspan="2" class="semanal-th">Local / Equipamento</th>
+                                        <th rowspan="2" class="semanal-th">CAF</th>
+                                        <th rowspan="2" class="semanal-th">Atividades</th>
+                                        <th rowspan="2" class="semanal-th"><div class="semanal-vhead">Intervalo</div></th>
+                                        <th rowspan="2" class="semanal-th"><div class="semanal-vhead">Aprovado</div></th>
+                                        <th rowspan="2" class="semanal-th"><div class="semanal-vhead">Reprovado</div></th>
+                                        <th rowspan="2" class="semanal-th"><div class="semanal-vhead">Reprogramar</div></th>
+                                        <th rowspan="2" class="semanal-th"><div class="semanal-vhead">Turno</div></th>
+                                        <th rowspan="2" class="semanal-th">Responsável Área / Registro</th>
+                                        ${thDiasDatas}
+                                    </tr>
+                                    <tr>
+                                        ${thDiasLabels}
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${linhasHtml}
+                                </tbody>
+                            </table>
+                            <div class="semanal-assinaturas">
+                                <div class="semanal-assinatura-linha">VERZANI &amp; SANDRINI</div>
+                                <div class="semanal-assinatura-linha">GESTOR DO CONTRATO</div>
+                                <div class="semanal-assinatura-linha">RESPONSÁVEL ÁREA</div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                document.getElementById('areaImpressaoSemanal').innerHTML = htmlSemanas;
+
+                statusEl.textContent = `Formulário pronto: ${totalLinhasPDF} linha(s) em ${semanasOrdenadas.length} semana(s) (${formatarDataBR(dtIniStr)} a ${formatarDataBR(dtFimStr)}) — fonte: ${origemDados}.`;
+                statusBox.classList.remove('hidden');
+
+                // Pequeno atraso para garantir carregamento da logo antes do print preview
+                await new Promise(r => setTimeout(r, 150));
+                reimprimirFormularioSemanal();
             } catch (err) {
-                console.error('Erro ao gerar sequenciamento:', err);
-                statusEl.className = 'text-xs text-red-600 font-semibold';
-                statusEl.textContent = err.message;
-                alert('Erro ao gravar sequenciamento: ' + err.message);
-                if (inseridos > 0) await carregarProgramacoes();
+                console.error('Erro ao gerar formulário semanal PDF:', err);
+                alert('Erro ao gerar formulário semanal: ' + err.message);
             } finally {
                 btn.disabled = false;
-                btn.textContent = 'Gerar Sequenciamento';
+                btn.textContent = 'Gerar e Extrair PDF Semanal';
             }
         }
 
-        carregarProgramacoes();
+        if (sessionStorage.getItem(AUTH_STORAGE_KEY) === 'ok') {
+            liberarPainelAutenticado();
+        } else {
+            setTimeout(() => document.getElementById('loginId').focus(), 100);
+        }
     </script>
 </body>
 </html>
